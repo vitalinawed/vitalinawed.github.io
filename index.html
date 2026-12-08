@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Свадебный организатор в Санкт-Петербурге. Создаю свадьбы, в которых каждая деталь отражает историю пары">
+  <title>Vitalina | Wedding Planner</title>
+  <link rel="canonical" href="https://vitalinawed.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:url" content="https://vitalinawed.github.io/">
+  <meta property="og:title" content="Vitalina | Wedding Planner">
+  <meta property="og:description" content="Свадебный организатор в Санкт-Петербурге. Создаю свадьбы, в которых каждая деталь отражает историю пары">
+  <meta property="og:image" content="https://vitalinawed.github.io/assets/open%20graph%20image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <link rel="stylesheet" href="styles.css?v=desktop-horizontal-nav">
+  <script src="projects.js?v=wedding-photo-comments" defer></script>
+  <script src="site.js?v=desktop-horizontal-nav" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="desktop-nav" aria-label="Навигация по странице">
+      <a class="wordmark" href="#top" aria-label="VITALINA WED — в начало" aria-expanded="false" aria-controls="desktop-menu">
+        <span>VITALINA</span><sup>WED</sup>
+      </a>
+      <div id="desktop-menu" class="desktop-menu" inert>
+        <div><a href="#projects">Проекты</a></div>
+        <div><a href="#price">Прайс</a></div>
+        <div><a href="#contacts">Контакты</a></div>
+      </div>
+    </nav>
+
+    <div class="mobile-bar">
+      <a class="wordmark" href="#top" aria-label="VITALINA WED — в начало"><span>VITALINA</span><sup>WED</sup></a>
+      <button class="mobile-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-menu">Меню</button>
+    </div>
+  </header>
+
+  <dialog class="mobile-menu" id="mobile-menu" aria-label="Навигация по странице">
+    <div class="mobile-bar">
+      <a class="wordmark" href="#top" aria-label="VITALINA WED — в начало"><span>VITALINA</span><sup>WED</sup></a>
+      <form method="dialog">
+        <button type="submit" aria-label="Закрыть меню" autofocus>Закрыть</button>
+      </form>
+    </div>
+    <nav aria-label="Разделы сайта">
+      <a href="#projects">Проекты</a>
+      <a href="#price">Прайс</a>
+      <a href="#contacts">Контакты</a>
+    </nav>
+    <img class="mobile-menu-rings" src="assets/Rings2.svg" alt="" width="370" height="231">
+  </dialog>
+
+  <nav class="contents-nav" aria-label="Содержание страницы" hidden>
+    <button class="contents-toggle" type="button" aria-expanded="false" aria-controls="contents-list">Содержание</button>
+    <ol class="contents-list" id="contents-list"></ol>
+  </nav>
+
+  <main class="page" id="top" tabindex="-1">
+    <section class="about grid" id="about" aria-labelledby="about-title" tabindex="-1">
+      <div class="portrait media">
+        <img src="assets/portrait.jpg" alt="Виталина на прогулке в парке" width="2667" height="4000" fetchpriority="high">
+      </div>
+      <div class="about-text grid">
+        <h1 id="about-title" class="section-title">Обо мне</h1>
+        <div class="about-copy">
+          <p>Меня зовут Виталина. Я создаю свадьбы, в которых каждая деталь отражает историю пары.</p>
+          <p>Моя любовь к свадебной сфере началась ещё в детстве — с фильмов «Война невест» и «Свадебный переполох». Наблюдая за счастливыми молодожёнами на аллее вечного огня из окна моего дома я представляла, как сама стану невестой... Я прошла этот путь, организовала собственную свадьбу и знаю, насколько важно, чтобы этот день был не только красивым, но и комфортным для пары.</p>
+          <p>Объединяя личный опыт, профессиональный подход и внимание к деталям, я помогаю создавать уникальные события, где каждая идея становится реальностью, а подготовка приносит только удовольствие.</p>
+          <p>Буду рада стать частью вашей истории!</p>
+        </div>
+        <button class="about-like" type="button" aria-label="Нравится сайт" aria-pressed="false" aria-describedby="about-like-count">
+          <span class="about-like-heart" aria-hidden="true">
+            <img class="about-like-default" src="assets/heart.svg?v=40" width="40" height="40" alt="">
+            <img class="about-like-selected" src="assets/heart_click.svg?v=40" width="40" height="40" alt="">
+          </span>
+          <span class="about-like-count" id="about-like-count">17</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="project-index grid" id="projects" aria-labelledby="projects-title" tabindex="-1">
+      <h2 id="projects-title" class="section-title">Проекты</h2>
+      <div class="project-index-content">
+        <div class="project-line column-labels" aria-hidden="true">
+          <span class="cell-number">#</span>
+          <span class="cell-title"><span class="project-name-label">Название</span><span class="tablet-event-label">Мероприятия</span></span>
+          <span class="cell-role">Роль</span><span class="cell-date">Дата</span>
+        </div>
+        <ul class="project-list" id="project-list"></ul>
+      </div>
+      <div class="project-preview" aria-hidden="true">
+        <div class="project-preview-frame"></div>
+      </div>
+    </section>
+
+    <template id="case-template">
+      <article class="project-case gallery-as-strip" tabindex="-1">
+        <header class="case-header grid">
+          <div class="case-name">
+            <p class="case-label">
+              <span class="case-number-desktop" data-field="number"></span>
+              <span class="case-number-compact" data-field="listNumber"></span>
+            </p>
+            <h2 class="section-title" data-field="title"></h2>
+          </div>
+          <div class="case-responsibilities">
+            <p class="case-label">Зоны ответственности</p>
+            <p class="case-responsibilities-copy" data-field="responsibilities"></p>
+          </div>
+          <div class="case-role">
+            <p class="case-label">Роль</p>
+            <p data-field="role"></p>
+          </div>
+          <div class="case-details">
+            <span class="case-summary-role"><span data-field="service"></span><span aria-hidden="true"> · </span></span>
+            <div class="case-agency">
+              <p class="case-label">Агентство</p>
+              <p><a class="text-link" href="https://sladko-gang.ru/" target="_blank" rel="noopener">sladko.gang</a></p>
+            </div>
+            <div class="case-budget">
+              <p class="case-label">Бюджет</p>
+              <p data-field="budget"></p>
+            </div>
+            <span class="case-details-separator" aria-hidden="true">·</span>
+            <div class="case-team">
+              <p class="case-label">Команда</p>
+              <p data-field="team"></p>
+            </div>
+          </div>
+        </header>
+        <div class="gallery"></div>
+      </article>
+    </template>
+
+    <template id="gallery-comment-template">
+      <div class="gallery-comment">
+        <p></p>
+        <img class="gallery-comment-avatar" src="assets/comment-avatar.jpg" alt="" width="32" height="32" loading="lazy">
+      </div>
+    </template>
+
+    <section class="price grid" id="price" aria-labelledby="price-title" tabindex="-1">
+      <h2 class="price-accessible" id="price-title">Прайс</h2>
+      <div class="price-background" aria-hidden="true">
+        <img class="price-rings" src="assets/Rings3_bg.svg" width="1162" height="724" alt="" loading="lazy" decoding="async">
+      </div>
+      <div class="price-controls" role="group" aria-label="Листание услуг" hidden>
+        <button type="button" data-price-step="-1">Предыдущая услуга</button>
+        <button type="button" data-price-step="1">Следующая услуга</button>
+        <span class="price-accessible" role="status"></span>
+      </div>
+      <div class="price-services">
+        <article class="price-service" id="price-planning" aria-labelledby="price-planning-label">
+          <h3 class="section-title" id="price-planning-label">Организация</h3>
+          <div class="price-description">
+            <p>Вся ответственность при&nbsp;подготовке<br>и в&nbsp;день свадьбы на&nbsp;мне</p>
+            <ul>
+              <li>Сопровождаю вас от&nbsp;первой встречи до&nbsp;дня свадьбы</li>
+              <li>Координирую свадьбу</li>
+              <li>Составляю все рабочие таблицы</li>
+              <li>Ищу идеальную площадку</li>
+              <li>Разрабатываю подходящую для&nbsp;вас концепцию</li>
+              <li>Ищу всех специалистов</li>
+              <li>Присутствую на&nbsp;встречах</li>
+            </ul>
+            <p>Еще больше подробностей на&nbsp;первой встрече</p>
+          </div>
+          <p class="price-amount big-button">80.000 р</p>
+        </article>
+        <article class="price-service" id="price-coordination" aria-labelledby="price-coordination-label">
+          <h3 class="section-title" id="price-coordination-label">Координация</h3>
+          <div class="price-description">
+            <ul>
+              <li>Помогаю с&nbsp;составлением тайминга</li>
+              <li>Сопровождаю вас в&nbsp;день свадьбы</li>
+              <li>Коммуницирую со&nbsp;всеми специалистами</li>
+              <li>Контролирую все процессы в&nbsp;день свадьбы</li>
+              <li>Контролирую соблюдение тайминга</li>
+              <li>Сверяю алкоголь</li>
+              <li>Вызываю такси при&nbsp;необходимости</li>
+              <li>Сдаю площадку менеджеру</li>
+              <li>Провожу расчеты со&nbsp;специалистами</li>
+            </ul>
+          </div>
+          <p class="price-amount big-button">15.000 р</p>
+        </article>
+        <article class="price-service" id="price-consultation" aria-labelledby="price-consultation-label">
+          <h3 class="section-title" id="price-consultation-label">Консультация</h3>
+          <div class="price-description">
+            <ul>
+              <li>Помогу составить план подготовки к&nbsp;свадьбе</li>
+              <li>Поделюсь источниками для&nbsp;поиска специалистов, расскажу на&nbsp;какие факторы опираться при&nbsp;выборе</li>
+              <li>Расскажу про&nbsp;необходимые для&nbsp;работы таблицы</li>
+              <li>Дам рекомендации по&nbsp;поиску площадки</li>
+              <li>Поделюсь полезными советами</li>
+            </ul>
+          </div>
+          <p class="price-amount big-button">5.000 р</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="contacts grid" id="contacts" aria-labelledby="contacts-title" tabindex="-1">
+      <h2 class="section-title contacts-title" id="contacts-title">Контакты</h2>
+      <ul class="contact-methods big-button">
+        <li><a href="https://t.me/vitalinakmn" target="_blank" rel="noopener">Telegram <span aria-hidden="true">→</span></a></li>
+        <li><a href="https://www.instagram.com/vitalina.wed" target="_blank" rel="noopener">Instagram <span aria-hidden="true">→</span></a></li>
+        <li><a href="tel:+79657736633">+7 (965) 773-66-33</a></li>
+        <li><a href="mailto:vikharevavi@ya.ru">vikharevavi@ya.ru</a></li>
+      </ul>
+      <img class="contact-rings" src="assets/rings.svg" alt="Vitalina Kamenshikova. Designed by Veronika Vikhareva" width="389" height="256" loading="lazy" decoding="async">
+      <a class="contact-wordmark" href="#top" aria-label="VITALINA WED — в начало">
+        <img src="assets/new%20logo.svg" alt="" width="764" height="135" loading="lazy" decoding="async">
+      </a>
+    </section>
+  </main>
+  <dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Просмотр фотографии">
+    <button class="gallery-lightbox-close" type="button" aria-label="Закрыть фотографию" autofocus></button>
+    <div class="gallery-lightbox-navigation" role="group" aria-label="Листание фотографий">
+      <button type="button" aria-label="Предыдущее фото"><img src="assets/arrow-left.svg" alt="" width="24" height="24"></button>
+      <button type="button" aria-label="Следующее фото"><img src="assets/arrow-right.svg" alt="" width="24" height="24"></button>
+    </div>
+  </dialog>
+</body>
+</html>

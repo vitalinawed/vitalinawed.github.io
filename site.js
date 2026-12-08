@@ -1,0 +1,1224 @@
+function textCell(className, value) {
+  const cell = document.createElement("span");
+  cell.className = className;
+  cell.textContent = value;
+  return cell;
+}
+
+// Account for landscape photos covering a narrow desktop frame.
+const galleryPhotoSizes = "(max-width: 619px) 100vw, (max-width: 1023px) calc((100vw - 32px) / 2), calc((100vw - 84px) / 3)";
+const mobileViewport = matchMedia("(max-width: 619px)");
+const compactViewport = matchMedia("(max-width: 1199px)");
+const tabletViewport = matchMedia("(min-width: 620px) and (max-width: 1199px)");
+const landscapeTablet = matchMedia("(min-width: 1024px) and (max-width: 1199px)");
+
+const galleryCommentTemplate = document.querySelector("#gallery-comment-template");
+
+function createGalleryComment(id, text = "") {
+  const comment = galleryCommentTemplate.content.firstElementChild.cloneNode(true);
+  comment.id = id;
+  const copy = comment.querySelector("p");
+  copy.id = `${id}-text`;
+  copy.textContent = text;
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "gallery-comment-toggle";
+  toggle.setAttribute("aria-label", "Комментарий к фотографии");
+  toggle.setAttribute("aria-controls", copy.id);
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.append(comment.querySelector(".gallery-comment-avatar").cloneNode(true));
+  toggle.addEventListener("click", (event) => {
+    if (event.pointerType === "mouse" && !compactViewport.matches && toggle.matches(":hover")) return;
+    setGalleryCommentExpanded(comment, !comment.hasAttribute("data-expanded"));
+  });
+  comment.append(toggle);
+  return comment;
+}
+
+function setGalleryCommentExpanded(comment, expanded) {
+  comment.toggleAttribute("data-expanded", expanded);
+  comment.querySelector(".gallery-comment-toggle").setAttribute("aria-expanded", String(expanded));
+}
+
+function mountGalleryComment(projectCase, gallery, frame, photo) {
+  const id = `${projectCase.id}-comment-${photo.file.split("/").at(-1)}`;
+  const comment = createGalleryComment(id, photo.comment);
+  if (photo.mobileComment) {
+    comment.querySelector("p").replaceChildren(
+      textCell("gallery-comment-full", photo.comment),
+      textCell("gallery-comment-short", photo.mobileComment),
+    );
+  }
+  const image = frame.querySelector("img");
+  const avatar = comment.querySelector(".gallery-comment-toggle");
+  gallery.after(comment);
+  frame.dataset.galleryComment = comment.id;
+
+  let alignmentFrame = 0;
+  function alignComment() {
+    const strip = gallery.getBoundingClientRect();
+    const slide = frame.getBoundingClientRect();
+    if (mobileViewport.matches) {
+      const bounds = Math.abs(slide.left - strip.left) <= 1 ? renderedPhotoBounds(image) : null;
+      if (bounds) {
+        const bottom = Math.min(bounds.bottom, strip.bottom) - projectCase.getBoundingClientRect().top;
+        comment.style.setProperty("--comment-photo-bottom", `${bottom}px`);
+      }
+      comment.toggleAttribute("data-current-photo", Boolean(bounds));
+      if (!bounds && comment.hasAttribute("data-expanded")) setGalleryCommentExpanded(comment, false);
+      return;
+    }
+    const tablet = tabletViewport.matches;
+    const visible = slide.width > 0 && slide.left >= strip.left - 1 && slide.right <= strip.right + 1
+      && (tablet || (slide.bottom > 0 && slide.top < window.innerHeight));
+    if (visible) {
+      const start = Math.max(0, slide.left - strip.left);
+      const gap = parseFloat(getComputedStyle(gallery).columnGap);
+      const width = tablet ? slide.width : Math.min(strip.width - start, 2 * slide.width + gap);
+      comment.style.setProperty("--comment-inline-start", `${start}px`);
+      comment.style.setProperty("--comment-frame-width", `${width}px`);
+    }
+    comment.toggleAttribute("data-current-photo", visible);
+    if (!visible) {
+      frame.removeAttribute("data-comment-avatar-hover");
+      if (comment.hasAttribute("data-expanded")) setGalleryCommentExpanded(comment, false);
+    }
+  }
+
+  function scheduleAlignment() {
+    if (alignmentFrame) return;
+    alignmentFrame = requestAnimationFrame(() => {
+      alignmentFrame = 0;
+      alignComment();
+    });
+  }
+
+  gallery.addEventListener("scroll", scheduleAlignment, { passive: true });
+  const canHover = matchMedia("(hover: hover)");
+  avatar.addEventListener("pointerenter", (event) => {
+    if (compactViewport.matches || event.pointerType === "touch" || !canHover.matches) return;
+    frame.setAttribute("data-comment-avatar-hover", "");
+    setGalleryCommentExpanded(comment, true);
+  });
+  avatar.addEventListener("pointerleave", () => {
+    if (!frame.hasAttribute("data-comment-avatar-hover")) return;
+    frame.removeAttribute("data-comment-avatar-hover");
+    setGalleryCommentExpanded(comment, false);
+  });
+  compactViewport.addEventListener("change", () => {
+    frame.removeAttribute("data-comment-avatar-hover");
+    setGalleryCommentExpanded(comment, false);
+    scheduleAlignment();
+  });
+  image.addEventListener("load", scheduleAlignment);
+  new ResizeObserver(scheduleAlignment).observe(gallery);
+  new IntersectionObserver(scheduleAlignment).observe(frame);
+}
+
+function mountTeamDropdown(projectCase, members = []) {
+  const team = projectCase.querySelector(".case-team");
+  const count = team.querySelector('[data-field="team"]');
+  const trigger = document.createElement("button");
+  trigger.className = "case-team-trigger text-link";
+  trigger.type = "button";
+  trigger.textContent = count.textContent;
+  trigger.setAttribute("aria-label", `Команда, ${count.textContent}`);
+
+  const list = document.createElement("ul");
+  list.id = `${projectCase.id}-team`;
+  list.className = "case-team-dropdown";
+  list.setAttribute("role", "list");
+  list.setAttribute("aria-label", "Команда проекта");
+  if (!members.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "Список подрядчиков пока не добавлен";
+    list.append(empty);
+  }
+  for (const [role, handle] of members) {
+    const member = document.createElement("li");
+    const account = document.createElement("a");
+    account.className = "case-team-account";
+    account.href = `https://www.instagram.com/${encodeURIComponent(handle)}/`;
+    account.target = "_blank";
+    account.rel = "noopener";
+    account.textContent = `@${handle}`;
+    member.append(`${role} `, account);
+    list.append(member);
+  }
+  trigger.setAttribute("aria-controls", list.id);
+  count.replaceChildren(trigger);
+  team.append(list);
+
+  function setOpen(open) {
+    trigger.setAttribute("aria-expanded", String(open));
+    list.hidden = !open;
+  }
+
+  setOpen(false);
+  trigger.addEventListener("pointerenter", (event) => {
+    if (!compactViewport.matches && event.pointerType === "mouse") setOpen(true);
+  });
+  team.addEventListener("pointerleave", (event) => {
+    if (!compactViewport.matches && event.pointerType === "mouse" && !list.contains(document.activeElement)) setOpen(false);
+  });
+  trigger.addEventListener("click", (event) => setOpen((!compactViewport.matches && event.pointerType === "mouse") || list.hidden));
+  team.addEventListener("focusout", (event) => {
+    if (!team.contains(event.relatedTarget) && !trigger.matches(":hover") && !list.matches(":hover")) setOpen(false);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!team.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || list.hidden) return;
+    if (list.contains(document.activeElement)) trigger.focus();
+    setOpen(false);
+  });
+  compactViewport.addEventListener("change", () => setOpen(false));
+}
+
+const aboutLike = document.querySelector(".about-like");
+const likeCount = document.querySelector("#about-like-count");
+const initialLikeCount = Number(likeCount.textContent);
+
+aboutLike.addEventListener("click", () => {
+  const liked = aboutLike.getAttribute("aria-pressed") === "false";
+  aboutLike.setAttribute("aria-pressed", String(liked));
+  likeCount.textContent = String(initialLikeCount + Number(liked));
+});
+
+const projectList = document.querySelector("#project-list");
+const projectIndex = document.querySelector("#projects");
+const projectIndexContent = projectIndex.querySelector(".project-index-content");
+const projectPreview = document.querySelector(".project-preview");
+const previewFrame = projectPreview?.querySelector(".project-preview-frame");
+const previewImages = new Map();
+const caseTemplate = document.querySelector("#case-template");
+const projectsNewestFirst = [...portfolioProjects].sort((a, b) => b.number - a.number);
+
+for (const [index, project] of projectsNewestFirst.entries()) {
+  const rowNumber = String(index + 1).padStart(2, "0");
+  const projectNumber = String(project.number).padStart(2, "0");
+  const projectId = "project-" + projectNumber;
+  const item = document.createElement("li");
+  const row = document.createElement(project.details ? "a" : "div");
+  row.className = "project-line";
+  row.dataset.project = "Project-" + projectNumber;
+  if (project.details) row.href = "#" + projectId;
+
+  const role = textCell("cell-role", project.role);
+  const [year, month, day] = project.date.split("-");
+  const date = document.createElement("time");
+  date.className = "cell-date";
+  date.dateTime = project.date;
+  date.textContent = `${day}.${month} '${year}`;
+  row.append(textCell("cell-number", rowNumber), textCell("cell-title", project.title), role, date);
+  item.append(row);
+  projectList.append(item);
+
+  if (previewFrame && project.preview) {
+    const image = document.createElement("img");
+    image.src = "assets/gallery/web/preview/" + project.preview;
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    previewFrame.append(image);
+    previewImages.set(row, image);
+  }
+
+  if (!project.details) continue;
+
+  const projectCase = caseTemplate.content.firstElementChild.cloneNode(true);
+  projectCase.id = projectId;
+  projectCase.dataset.project = "Project " + projectNumber;
+  const isOrganizer = project.role === "Организатор";
+  projectCase.classList.toggle("case-organizer", isOrganizer);
+  projectCase.querySelector(".case-agency").hidden = isOrganizer;
+  projectCase.querySelector(".case-budget").hidden = !isOrganizer || !project.details.budget;
+  const values = {
+    number: "(" + projectNumber + ")",
+    listNumber: "(" + rowNumber + ")",
+    title: project.title,
+    role: project.role,
+    service: isOrganizer ? "Организация" : "Координация",
+    responsibilities: project.details.responsibilities ?? responsibilitiesByRole[project.role],
+    budget: project.details.budget,
+    team: project.details.team,
+  };
+
+  for (const field of projectCase.querySelectorAll("[data-field]")) {
+    field.textContent = values[field.dataset.field] ?? "—";
+  }
+  if (isOrganizer && project.details.team) mountTeamDropdown(projectCase, project.details.teamMembers);
+  const heading = projectCase.querySelector("h2");
+  const weddingTitle = project.title.match(/^(Свадьба) (.+ и .+)$/);
+  if (weddingTitle) {
+    const [, prefix, couple] = weddingTitle;
+    heading.replaceChildren(prefix + " ", textCell("case-couple", couple));
+  }
+  heading.id = projectId + "-title";
+  projectCase.setAttribute("aria-labelledby", heading.id);
+
+  const gallery = projectCase.querySelector(".gallery");
+  for (const layout of project.details.gallery ?? []) {
+    for (const photo of layout.photos ?? layout) {
+      const frame = document.createElement("figure");
+      frame.className = "media gallery-frame";
+
+      const image = document.createElement("img");
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.alt = photo.alt ?? "";
+      image.addEventListener("load", () => {
+        image.toggleAttribute("data-portrait", image.naturalHeight > image.naturalWidth);
+      });
+      const path = "assets/gallery/" + photo.file;
+      const widths = photo.webpWidths ?? project.details.galleryWebpWidths;
+      image.src = photo.webpWidths ? `${path}-${photo.webpWidths[1]}.webp` : path;
+
+      const picture = document.createElement("picture");
+      if (widths) {
+        const source = document.createElement("source");
+        const stem = photo.webpWidths ? path : path.slice(0, path.lastIndexOf("."));
+        source.type = "image/webp";
+        source.srcset = widths.map((width) => `${stem}-${width}.webp ${width}w`).join(", ");
+        source.sizes = galleryPhotoSizes;
+        picture.append(source);
+      }
+      picture.append(image);
+      frame.append(picture);
+      gallery.append(frame);
+      if (photo.comment) mountGalleryComment(projectCase, gallery, frame, photo);
+    }
+  }
+  caseTemplate.before(projectCase);
+}
+
+function renderedPhotoBounds(photo) {
+  if (!photo.naturalWidth || !photo.naturalHeight) return null;
+  const image = photo.getBoundingClientRect();
+  const fitThumbnail = getComputedStyle(photo).objectFit === "contain" ? Math.min : Math.max;
+  const scale = fitThumbnail(image.width / photo.naturalWidth, image.height / photo.naturalHeight);
+  const width = photo.naturalWidth * scale;
+  const height = photo.naturalHeight * scale;
+  const left = image.left + (image.width - width) / 2;
+  const top = image.top + (image.height - height) / 2;
+  return { scale, left, top, right: left + width, bottom: top + height };
+}
+
+function photoZoomKeyframes(photo, gallery, lightbox, radius) {
+  const thumbnail = renderedPhotoBounds(photo);
+  if (!thumbnail) return null;
+  const frame = photo.closest(".gallery-frame").getBoundingClientRect();
+  const strip = gallery.getBoundingClientRect();
+  const viewport = lightbox.getBoundingClientRect();
+  const left = Math.max(thumbnail.left, frame.left, strip.left, viewport.left);
+  const top = Math.max(thumbnail.top, frame.top, strip.top, viewport.top);
+  const right = Math.min(thumbnail.right, frame.right, strip.right, viewport.right);
+  const bottom = Math.min(thumbnail.bottom, frame.bottom, strip.bottom, viewport.bottom);
+  if (left >= right || top >= bottom) return null;
+
+  const fit = Math.min(viewport.width / photo.naturalWidth, viewport.height / photo.naturalHeight);
+  const width = photo.naturalWidth * fit;
+  const height = photo.naturalHeight * fit;
+  const x = (viewport.width - width) / 2;
+  const y = (viewport.height - height) / 2;
+  const scale = thumbnail.scale / fit;
+  // Map the visible crop in the strip back into the full-size image element.
+  const offsetX = thumbnail.left - viewport.left - x * scale;
+  const offsetY = thumbnail.top - viewport.top - y * scale;
+  const cropLeft = (left - viewport.left - offsetX) / scale;
+  const cropTop = (top - viewport.top - offsetY) / scale;
+  const cropRight = viewport.width - (right - viewport.left - offsetX) / scale;
+  const cropBottom = viewport.height - (bottom - viewport.top - offsetY) / scale;
+
+  return {
+    thumbnail: {
+      transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
+      clipPath: `inset(${cropTop}px ${cropRight}px ${cropBottom}px ${cropLeft}px round ${radius / scale}px)`,
+    },
+    fullscreen: {
+      transform: "none",
+      clipPath: `inset(${y}px ${x}px ${y}px ${x}px round 0px)`,
+    },
+  };
+}
+
+function mountGalleryLightbox(galleries) {
+  const lightbox = document.querySelector("#gallery-lightbox");
+  const closePhoto = lightbox.querySelector(".gallery-lightbox-close");
+  const [previousButton, nextButton] = lightbox.querySelectorAll(".gallery-lightbox-navigation button");
+  const lightboxComment = createGalleryComment("gallery-lightbox-comment");
+  lightboxComment.classList.add("gallery-lightbox-comment");
+  lightboxComment.hidden = true;
+  lightbox.append(lightboxComment);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const transparent = { backgroundColor: "rgb(255 255 255 / 0%)" };
+  const whiteOverlay = { backgroundColor: "rgb(255 255 255 / 80%)" };
+  let gallery;
+  let photos = [];
+  let activePhoto;
+  let pendingPhoto;
+  let opening = [];
+  let closing = false;
+  let photoSwipe = null;
+  let suppressCloseClick = false;
+
+  function createFullPhoto(photo) {
+    const image = document.createElement("img");
+    image.alt = photo.alt;
+    image.src = photo.currentSrc || photo.src;
+    return image;
+  }
+
+  function loadFullSize(photo, image) {
+    image.sizes = "100vw";
+    image.srcset = photo.parentElement.querySelector("source")?.srcset ?? "";
+  }
+
+  function updateNavigation(available = photos.filter((photo) => !photo.hidden)) {
+    const index = available.indexOf(activePhoto);
+    previousButton.setAttribute("aria-disabled", String(index <= 0));
+    nextButton.setAttribute("aria-disabled", String(index >= available.length - 1));
+  }
+
+  function updateComment() {
+    const commentId = activePhoto.closest(".gallery-frame").dataset.galleryComment;
+    const source = commentId && document.getElementById(commentId);
+    if (lightboxComment.contains(document.activeElement)) closePhoto.focus({ preventScroll: true });
+    setGalleryCommentExpanded(lightboxComment, false);
+    lightboxComment.hidden = !source || mobileViewport.matches;
+    lightboxComment.toggleAttribute("data-current-photo", !lightboxComment.hidden && tabletViewport.matches);
+    lightbox.removeAttribute("aria-describedby");
+    if (lightboxComment.hidden) {
+      return;
+    }
+    lightboxComment.querySelector("p").textContent = (source.querySelector(".gallery-comment-full") ?? source.querySelector("p")).textContent;
+    if (!tabletViewport.matches) lightbox.setAttribute("aria-describedby", lightboxComment.id);
+  }
+
+  function finishClose() {
+    const position = gallery.scrollLeft;
+    lightbox.close();
+    gallery.scrollLeft = position;
+    const thumbnail = activePhoto.closest(".gallery-frame").querySelector(".gallery-photo-open");
+    thumbnail.setAttribute("data-returned-focus", "");
+    thumbnail.addEventListener("blur", () => thumbnail.removeAttribute("data-returned-focus"), { once: true });
+    thumbnail.focus({ preventScroll: true });
+    closing = false;
+  }
+
+  function close() {
+    if (closing) return;
+    pendingPhoto = null;
+    lightboxComment.hidden = true;
+    lightbox.removeAttribute("aria-describedby");
+    const fullPhoto = closePhoto.querySelector("img");
+    const frame = activePhoto.closest(".gallery-frame");
+    const radius = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
+    const keyframes = reducedMotion.matches ? null : photoZoomKeyframes(activePhoto, gallery, lightbox, radius);
+    if (!keyframes) {
+      opening.forEach((animation) => animation.cancel());
+      finishClose();
+      return;
+    }
+
+    const current = getComputedStyle(fullPhoto);
+    const from = current.clipPath === "none" ? keyframes.fullscreen : {
+      transform: current.transform,
+      clipPath: current.clipPath,
+    };
+    const background = { backgroundColor: getComputedStyle(lightbox).backgroundColor };
+    opening.forEach((animation) => animation.cancel());
+    closing = true;
+    const timing = { duration: 220, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" };
+    const zoom = fullPhoto.animate([from, keyframes.thumbnail], timing);
+    const fade = lightbox.animate([background, transparent], timing);
+    zoom.finished.then(() => {
+      finishClose();
+      zoom.cancel();
+      fade.cancel();
+    });
+  }
+
+  closePhoto.addEventListener("click", (event) => {
+    if (suppressCloseClick && event.detail > 0) {
+      suppressCloseClick = false;
+      return;
+    }
+    close();
+  });
+  lightbox.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
+
+  async function stepPhoto(direction, fromSwipe = false) {
+    if (closing) return;
+
+    const available = photos.filter((photo) => !photo.hidden);
+    const index = available.indexOf(pendingPhoto?.photo ?? activePhoto);
+    const next = available[index + direction];
+    if (!next) return;
+    if (next === activePhoto) {
+      pendingPhoto = null;
+      return;
+    }
+
+    const image = createFullPhoto(next);
+    const pending = { photo: next };
+    pendingPhoto = pending;
+    loadFullSize(next, image);
+    try {
+      await image.decode();
+    } catch {
+      if (pendingPhoto === pending) pendingPhoto = null;
+      return;
+    }
+    if (pendingPhoto !== pending) return;
+
+    opening.forEach((animation) => animation.cancel());
+    const previousImage = closePhoto.firstElementChild;
+    activePhoto = next;
+    pendingPhoto = null;
+    closePhoto.replaceChildren(image);
+    if (fromSwipe && !reducedMotion.matches) {
+      const width = lightbox.clientWidth * direction;
+      const offset = parseFloat(previousImage.style.translate) || 0;
+      const timing = { duration: 220, easing: "cubic-bezier(.2, .75, .25, 1)" };
+      previousImage.style.removeProperty("translate");
+      previousImage.classList.add("gallery-lightbox-outgoing");
+      closePhoto.append(previousImage);
+      const exit = previousImage.animate([{ translate: `${offset}px` }, { translate: `${-width}px` }], timing);
+      const enter = image.animate([{ translate: `${width + offset}px` }, { translate: "0px" }], timing);
+      exit.finished.then(() => previousImage.remove(), () => previousImage.remove());
+      opening = [exit, enter];
+    }
+    updateNavigation(available);
+    updateComment();
+
+    const bounds = next.closest(".gallery-frame").getBoundingClientRect();
+    const strip = gallery.getBoundingClientRect();
+    gallery.scrollLeft += bounds.left < strip.left ? bounds.left - strip.left : Math.max(0, bounds.right - strip.right);
+    return true;
+  }
+
+  closePhoto.addEventListener("pointerdown", (event) => {
+    if (!tabletViewport.matches || !event.isPrimary || event.button !== 0 || closing) return;
+    suppressCloseClick = false;
+    if (pendingPhoto) return;
+    photoSwipe = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
+    closePhoto.setPointerCapture(event.pointerId);
+  });
+  closePhoto.addEventListener("pointermove", (event) => {
+    if (photoSwipe?.id !== event.pointerId) return;
+    const x = event.clientX - photoSwipe.x;
+    if (photoSwipe.horizontal === null) {
+      const y = Math.abs(event.clientY - photoSwipe.y);
+      if (Math.max(Math.abs(x), y) < 8) return;
+      photoSwipe.horizontal = Math.abs(x) > y;
+      suppressCloseClick = true;
+    }
+    if (!photoSwipe.horizontal || reducedMotion.matches) return;
+    const arrow = x < 0 ? nextButton : previousButton;
+    const offset = arrow.getAttribute("aria-disabled") === "true" ? x * 0.2 : x;
+    closePhoto.firstElementChild.style.translate = `${offset}px`;
+  });
+  async function finishPhotoSwipe(event) {
+    if (photoSwipe?.id !== event.pointerId) return;
+    const { x, horizontal } = photoSwipe;
+    photoSwipe = null;
+    if (!horizontal) return;
+    const image = closePhoto.firstElementChild;
+    const distance = event.clientX - x;
+    if (event.type === "pointerup" && Math.abs(distance) >= 40 && await stepPhoto(-Math.sign(distance), true)) return;
+    const offset = image.style.translate;
+    image.style.removeProperty("translate");
+    if (offset && !reducedMotion.matches) {
+      image.animate([{ translate: offset }, { translate: "0px" }], { duration: 160, easing: "ease-out" });
+    }
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    closePhoto.addEventListener(type, finishPhotoSwipe);
+  }
+
+  previousButton.addEventListener("click", () => stepPhoto(-1));
+  nextButton.addEventListener("click", () => stepPhoto(1));
+  tabletViewport.addEventListener("change", () => {
+    if (lightbox.open && !closing) updateComment();
+  });
+  lightbox.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    stepPhoto(event.key === "ArrowLeft" ? -1 : 1);
+  });
+
+  for (const { gallery: projectGallery } of galleries) {
+    const projectPhotos = [...projectGallery.querySelectorAll(".gallery-frame img")];
+    for (const photo of projectPhotos) {
+      const frame = photo.closest(".gallery-frame");
+      const openPhoto = document.createElement("button");
+      openPhoto.type = "button";
+      openPhoto.className = "gallery-photo-open";
+      openPhoto.setAttribute("aria-label", photo.alt ? "Открыть фото: " + photo.alt : "Открыть фотографию");
+      openPhoto.setAttribute("aria-haspopup", "dialog");
+      openPhoto.setAttribute("aria-controls", lightbox.id);
+      if (frame.dataset.galleryComment) openPhoto.setAttribute("aria-describedby", frame.dataset.galleryComment);
+      frame.append(openPhoto);
+    }
+
+    projectGallery.addEventListener("click", (event) => {
+      const button = event.target.closest(".gallery-photo-open");
+      if (mobileViewport.matches || !button || lightbox.open) return;
+      const frame = button.closest(".gallery-frame");
+      const photo = frame.querySelector("img");
+      if (photo.hidden) return;
+
+      for (const comment of document.querySelectorAll(".gallery-as-strip .gallery-comment[data-expanded]")) {
+        setGalleryCommentExpanded(comment, false);
+      }
+      const radius = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
+      const fullPhoto = createFullPhoto(photo);
+      closePhoto.replaceChildren(fullPhoto);
+      gallery = projectGallery;
+      photos = projectPhotos;
+      activePhoto = photo;
+      suppressCloseClick = false;
+      updateNavigation();
+      updateComment();
+      lightbox.showModal();
+
+      const keyframes = reducedMotion.matches ? null : photoZoomKeyframes(photo, gallery, lightbox, radius);
+      if (!keyframes) {
+        loadFullSize(photo, fullPhoto);
+        return;
+      }
+
+      const timing = { duration: 280, easing: "cubic-bezier(.2, .75, .25, 1)" };
+      const zoom = fullPhoto.animate([keyframes.thumbnail, keyframes.fullscreen], timing);
+      opening = [zoom, lightbox.animate([transparent, whiteOverlay], timing)];
+      zoom.finished.then(() => loadFullSize(photo, fullPhoto), () => {});
+    });
+  }
+}
+
+function mountGalleryStripNavigation(gallery) {
+  const navigation = document.querySelector(".gallery-lightbox-navigation").cloneNode(true);
+  navigation.className = "gallery-strip-navigation";
+  gallery.after(navigation);
+  const [previousButton, nextButton] = navigation.querySelectorAll("button");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let targetScroll = null;
+  let swipe = null;
+  let skipClick = false;
+  let tabletDrag = null;
+  let suppressGalleryClick = false;
+
+  const endOfStrip = () => gallery.scrollWidth - gallery.clientWidth;
+  for (const button of [previousButton, nextButton]) button.setAttribute("aria-controls", gallery.id);
+
+  function update() {
+    if (targetScroll !== null && Math.abs(gallery.scrollLeft - targetScroll) < 1) targetScroll = null;
+    const position = targetScroll ?? gallery.scrollLeft;
+    previousButton.setAttribute("aria-disabled", String(position <= 1));
+    nextButton.setAttribute("aria-disabled", String(position >= endOfStrip() - 1));
+  }
+
+  function reset() {
+    targetScroll = null;
+    update();
+  }
+
+  function step(direction) {
+    if (!gallery.firstElementChild) return;
+    const gap = parseFloat(getComputedStyle(gallery).columnGap);
+    const stride = gallery.firstElementChild.getBoundingClientRect().width + gap;
+    if (stride <= 0) return;
+    const current = targetScroll ?? gallery.scrollLeft;
+    const from = mobileViewport.matches ? Math.round(current / stride) * stride : current;
+    const destination = Math.max(0, Math.min(endOfStrip(), from + direction * stride));
+    if (Math.abs(destination - current) < 1) return;
+    targetScroll = destination;
+    gallery.scrollTo({
+      left: destination,
+      behavior: reducedMotion.matches ? "instant" : "smooth",
+    });
+    update();
+  }
+
+  function startSwipe(event, target) {
+    if (swipe || !target || !mobileViewport.matches || !event.isPrimary || event.button !== 0) return;
+    skipClick = false;
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    target.setPointerCapture(event.pointerId);
+  }
+
+  function finishSwipe(event) {
+    if (swipe?.id !== event.pointerId) return;
+    const distance = swipe.x - event.clientX;
+    const vertical = Math.abs(swipe.y - event.clientY);
+    const horizontal = Math.abs(distance);
+    swipe = null;
+    if (Math.max(horizontal, vertical) < 24) return;
+    skipClick = true;
+    if (horizontal > vertical) step(Math.sign(distance));
+  }
+
+  function cancelSwipe(event) {
+    if (swipe?.id === event.pointerId) swipe = null;
+  }
+
+  gallery.addEventListener("scroll", update, { passive: true });
+  gallery.addEventListener("wheel", reset, { passive: true });
+  gallery.addEventListener("pointerdown", (event) => {
+    reset();
+    if (tabletViewport.matches && event.isPrimary && event.button === 0) {
+      suppressGalleryClick = false;
+      tabletDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: gallery.scrollLeft };
+      event.target.setPointerCapture(event.pointerId);
+    } else if (event.pointerType !== "touch") startSwipe(event, gallery);
+  });
+  gallery.addEventListener("pointermove", (event) => {
+    if (tabletDrag?.id !== event.pointerId) return;
+    const horizontal = tabletDrag.x - event.clientX;
+    if (!suppressGalleryClick) {
+      const vertical = Math.abs(tabletDrag.y - event.clientY);
+      if (Math.max(Math.abs(horizontal), vertical) < 8) return;
+      if (vertical >= Math.abs(horizontal)) {
+        tabletDrag = null;
+        return;
+      }
+      suppressGalleryClick = true;
+    }
+    gallery.scrollLeft = tabletDrag.left + horizontal;
+  });
+  gallery.addEventListener("click", (event) => {
+    if (!suppressGalleryClick || event.detail === 0) return;
+    suppressGalleryClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    gallery.addEventListener(type, (event) => {
+      if (tabletDrag?.id !== event.pointerId) return;
+      if (type === "pointerup" && suppressGalleryClick) event.preventDefault();
+      tabletDrag = null;
+    });
+  }
+  tabletViewport.addEventListener("change", () => {
+    tabletDrag = null;
+    suppressGalleryClick = false;
+  });
+  navigation.addEventListener("pointerdown", (event) => startSwipe(event, event.target.closest("button")));
+  for (const surface of [gallery, navigation]) {
+    surface.addEventListener("pointerup", finishSwipe);
+    surface.addEventListener("pointercancel", cancelSwipe);
+    surface.addEventListener("lostpointercapture", cancelSwipe);
+  }
+  navigation.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || (mobileViewport.matches && skipClick && event.detail > 0)) return;
+    step(button === previousButton ? -1 : 1);
+  });
+  return reset;
+}
+
+function mountProjectGalleries(projectCases) {
+  const galleries = projectCases.map((projectCase) => {
+    const gallery = projectCase.querySelector(".gallery");
+    gallery.id = projectCase.id + "-gallery";
+    gallery.tabIndex = 0;
+    gallery.setAttribute("role", "region");
+    gallery.setAttribute("aria-label", "Фотографии проекта");
+    return { gallery, resetNavigation: mountGalleryStripNavigation(gallery) };
+  });
+  mountGalleryLightbox(galleries);
+
+  function resetGalleries() {
+    for (const { gallery, resetNavigation } of galleries) {
+      gallery.scrollLeft = 0;
+      resetNavigation();
+    }
+  }
+
+  resetGalleries();
+  mobileViewport.addEventListener("change", resetGalleries);
+  compactViewport.addEventListener("change", resetGalleries);
+  landscapeTablet.addEventListener("change", resetGalleries);
+  window.addEventListener("resize", () => {
+    for (const { resetNavigation } of galleries) resetNavigation();
+  });
+
+}
+
+const projectCases = [...document.querySelectorAll(".page > .project-case")];
+if (projectCases.length) mountProjectGalleries(projectCases);
+
+function scrollToPageSection(section, behavior = "auto") {
+  if (section !== projectIndex) {
+    section.scrollIntoView({ behavior });
+    return;
+  }
+
+  const list = projectIndexContent.getBoundingClientRect();
+  const clearance = parseFloat(getComputedStyle(projectIndex).scrollMarginTop);
+  const centerOffset = list.top + (list.height - window.innerHeight) / 2;
+  const headingOffset = projectIndex.getBoundingClientRect().top - clearance;
+  window.scrollTo({ top: window.scrollY + Math.min(centerOffset, headingOffset), behavior });
+}
+
+function projectInDirection(project, direction) {
+  const offset = project.getBoundingClientRect().top - parseFloat(getComputedStyle(project).scrollMarginTop);
+  // Align a partially visible project before moving past it.
+  return offset * direction > 12 ? project : projectCases[projectCases.indexOf(project) + direction];
+}
+
+function mountProjectWheel() {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let lastWheelAt = -Infinity;
+  let lastDirection = 0;
+  let distance = 0;
+  let turnedAt = null;
+  let smallestMomentumDelta = Infinity;
+
+  window.addEventListener("wheel", (event) => {
+    if ((compactViewport.matches && !landscapeTablet.matches) || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.shiftKey) return;
+    if (event.target.closest?.("dialog, .contents-list, .case-team-dropdown")) return;
+    const { deltaMode, deltaX, deltaY } = event;
+    if (Math.abs(deltaY) <= Math.abs(deltaX)) return;
+
+    const direction = Math.sign(deltaY);
+    const scale = deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight
+      : deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+    const pixels = Math.abs(deltaY) * scale;
+    const time = event.timeStamp;
+    // A new acceleration after the momentum fades can arrive without a pause.
+    const newFlick = turnedAt !== null && time - turnedAt >= 240 && pixels >= Math.max(10, smallestMomentumDelta * 2 + 4);
+    if (time - lastWheelAt > 140 || direction !== lastDirection || newFlick) {
+      distance = 0;
+      turnedAt = null;
+      smallestMomentumDelta = Infinity;
+    }
+    lastWheelAt = time;
+    lastDirection = direction;
+    if (turnedAt !== null) {
+      if (time - turnedAt >= 150) smallestMomentumDelta = Math.min(smallestMomentumDelta, pixels);
+      event.preventDefault();
+      return;
+    }
+
+    const readingLine = Math.min(180, window.innerHeight / 4);
+    const project = projectCases.findLast((section) => {
+      const bounds = section.getBoundingClientRect();
+      return bounds.top <= readingLine && bounds.bottom > 0;
+    });
+    if (!project) return;
+    const target = projectInDirection(project, direction);
+    if (!target) return;
+
+    event.preventDefault();
+    distance += pixels;
+    if (distance < 8) return;
+
+    turnedAt = time;
+    scrollToPageSection(target, reducedMotion.matches ? "instant" : "smooth");
+  }, { passive: false });
+}
+
+if (projectCases.length) mountProjectWheel();
+
+function mountCompactProjectSwipe() {
+  const page = document.querySelector(".page");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const price = document.getElementById("price");
+  let swipe = null;
+  let skipClick = false;
+
+  page.addEventListener("pointerdown", (event) => {
+    if (swipe || !compactViewport.matches || !event.isPrimary || event.button !== 0) return;
+    if (event.target.closest(".case-team-dropdown")) return;
+    skipClick = false;
+    const project = event.target.closest(".project-case.gallery-as-strip");
+    if (!project) return;
+    swipe = { id: event.pointerId, project, x: event.clientX, y: event.clientY };
+  });
+  page.addEventListener("dragstart", (event) => {
+    if (compactViewport.matches && event.target.closest(".gallery-as-strip")) event.preventDefault();
+  });
+  page.addEventListener("click", (event) => {
+    if (!skipClick || event.detail === 0) return;
+    skipClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+  window.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === swipe?.id) swipe = null;
+  });
+  window.addEventListener("pointerup", (event) => {
+    if (event.pointerId !== swipe?.id) return;
+    const { project, x, y } = swipe;
+    swipe = null;
+    if (event.defaultPrevented || !compactViewport.matches) return;
+    const vertical = y - event.clientY;
+    const horizontal = Math.abs(x - event.clientX);
+    if (Math.max(Math.abs(vertical), horizontal) >= 24) skipClick = true;
+    if (Math.abs(vertical) < 24 || Math.abs(vertical) <= horizontal) return;
+
+    const direction = Math.sign(vertical);
+    const target = projectInDirection(project, direction) ?? (direction > 0 ? price : projectIndex);
+    scrollToPageSection(target, reducedMotion.matches ? "instant" : "smooth");
+  });
+}
+
+mountCompactProjectSwipe();
+
+let hoveredProject = null;
+let focusedProject = null;
+let activePreview = null;
+
+function updateProjectPreview() {
+  if (!previewFrame) return;
+  const row = hoveredProject ?? focusedProject;
+  const image = previewImages.get(row);
+  if (image) {
+    const bounds = row.getBoundingClientRect();
+    const rowCenter = bounds.top + bounds.height / 2 - projectPreview.getBoundingClientRect().top;
+    previewFrame.style.setProperty("--preview-y", `${rowCenter}px`);
+  }
+
+  if (image !== activePreview) {
+    activePreview?.classList.remove("is-active");
+    image?.classList.add("is-active");
+    activePreview = image;
+  }
+  previewFrame.classList.toggle("is-visible", Boolean(image));
+}
+
+projectList.addEventListener("pointerover", (event) => {
+  if (event.pointerType !== "mouse") return;
+  const row = event.target.closest(".project-line");
+  if (!row || row === hoveredProject) return;
+  hoveredProject = row;
+  updateProjectPreview();
+});
+projectList.addEventListener("pointerleave", (event) => {
+  if (event.pointerType !== "mouse") return;
+  hoveredProject = null;
+  updateProjectPreview();
+});
+projectList.addEventListener("focusin", (event) => {
+  focusedProject = event.target.closest(".project-line:focus-visible");
+  if (focusedProject) hoveredProject = null;
+  updateProjectPreview();
+});
+projectList.addEventListener("focusout", () => {
+  focusedProject = null;
+  updateProjectPreview();
+});
+window.addEventListener("resize", updateProjectPreview);
+
+function markMissingPhoto(image) {
+  const mark = () => {
+    image.hidden = true;
+    const frame = image.closest(".media");
+    frame.setAttribute("role", "img");
+    frame.setAttribute("aria-label", image.alt);
+  };
+  image.addEventListener("error", mark, { once: true });
+  if (image.complete && !image.naturalWidth) mark();
+}
+document.querySelectorAll(".media img").forEach(markMissingPhoto);
+
+const desktopNav = document.querySelector(".desktop-nav");
+const desktopWordmark = desktopNav.querySelector(".wordmark");
+const desktopMenu = document.querySelector("#desktop-menu");
+
+function setDesktopMenu(open) {
+  desktopMenu.inert = !open;
+  desktopWordmark.setAttribute("aria-expanded", String(open));
+}
+desktopNav.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "mouse") setDesktopMenu(true);
+});
+desktopNav.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse" && !desktopNav.querySelector(":focus-visible")) {
+    setDesktopMenu(false);
+  }
+});
+desktopNav.addEventListener("focusout", (event) => {
+  if (!desktopNav.contains(event.relatedTarget) && !desktopNav.matches(":hover")) setDesktopMenu(false);
+});
+desktopWordmark.addEventListener("focus", () => {
+  if (desktopWordmark.matches(":focus-visible")) setDesktopMenu(true);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!desktopNav.contains(event.target)) setDesktopMenu(false);
+});
+desktopNav.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !desktopMenu.inert) {
+    desktopWordmark.focus();
+    setDesktopMenu(false);
+  }
+});
+
+const dialog = document.querySelector("#mobile-menu");
+const mobileTrigger = document.querySelector(".mobile-trigger");
+mobileTrigger.addEventListener("click", () => {
+  dialog.showModal();
+  mobileTrigger.setAttribute("aria-expanded", "true");
+  document.documentElement.classList.add("menu-open");
+});
+dialog.addEventListener("close", () => {
+  mobileTrigger.setAttribute("aria-expanded", "false");
+  document.documentElement.classList.remove("menu-open");
+});
+compactViewport.addEventListener("change", (event) => {
+  if (!event.matches && dialog.open) dialog.close();
+});
+
+function mountMobilePrice() {
+  const price = document.getElementById("price");
+  const services = [...price.querySelectorAll(".price-service")];
+  const controls = price.querySelector(".price-controls");
+  const [previousButton, nextButton] = controls.querySelectorAll("button");
+  const status = controls.querySelector('[role="status"]');
+  const contacts = document.getElementById("contacts");
+  const previousSection = projectCases.at(-1) ?? projectIndex;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let activeIndex = 0;
+  let swipe = null;
+
+  function updatePrice() {
+    const paged = mobileViewport.matches;
+    price.toggleAttribute("data-paged", paged);
+    controls.hidden = !paged;
+    for (const [index, service] of services.entries()) {
+      service.inert = paged && index !== activeIndex;
+      service.toggleAttribute("data-before", paged && index < activeIndex);
+    }
+    previousButton.setAttribute("aria-disabled", String(activeIndex === 0));
+    nextButton.setAttribute("aria-disabled", String(activeIndex === services.length - 1));
+    status.textContent = paged ? services[activeIndex].querySelector("h3").textContent : "";
+  }
+
+  function step(direction, continuePage = false) {
+    const nextIndex = activeIndex + direction;
+    const hasService = Boolean(services[nextIndex]);
+    const behavior = reducedMotion.matches ? "instant" : "smooth";
+    const top = price.getBoundingClientRect().top;
+    if (continuePage && Math.abs(top) > 12 && (hasService || top * direction > 0)) {
+      scrollToPageSection(price, behavior);
+      return;
+    }
+    if (hasService) {
+      price.setAttribute("data-price-animated", "");
+      activeIndex = nextIndex;
+      updatePrice();
+    } else if (continuePage) {
+      scrollToPageSection(direction < 0 ? previousSection : contacts, behavior);
+    }
+  }
+
+  price.addEventListener("pointerdown", (event) => {
+    if (!mobileViewport.matches || swipe || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+    if (event.pointerType === "mouse") event.preventDefault();
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    price.setPointerCapture(event.pointerId);
+  });
+  price.addEventListener("pointerup", (event) => {
+    if (swipe?.id !== event.pointerId) return;
+    const vertical = swipe.y - event.clientY;
+    const horizontal = Math.abs(swipe.x - event.clientX);
+    swipe = null;
+    if (mobileViewport.matches && Math.abs(vertical) >= 24 && Math.abs(vertical) > horizontal) {
+      step(Math.sign(vertical), true);
+    }
+  });
+  price.addEventListener("lostpointercapture", (event) => {
+    if (swipe?.id === event.pointerId) swipe = null;
+  });
+  price.addEventListener("keydown", (event) => {
+    if (!mobileViewport.matches || !["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key)) return;
+    event.preventDefault();
+    step(event.key.endsWith("Up") ? -1 : 1, true);
+  });
+  controls.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (button && button.getAttribute("aria-disabled") !== "true") step(Number(button.dataset.priceStep));
+  });
+  mobileViewport.addEventListener("change", () => {
+    price.removeAttribute("data-price-animated");
+    updatePrice();
+  });
+  updatePrice();
+}
+
+mountMobilePrice();
+
+const contentsNav = document.querySelector(".contents-nav");
+const contentsToggle = contentsNav.querySelector(".contents-toggle");
+const contentsList = contentsNav.querySelector(".contents-list");
+const contentsSections = [...document.querySelectorAll(".page > section[id], .page > article[id]")];
+const contentsEntries = contentsSections.map((section, index) => {
+  const title = document.getElementById(section.getAttribute("aria-labelledby"));
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = "#" + section.id;
+  link.className = "contents-link";
+  item.classList.toggle("contents-section", section.matches("section"));
+  item.style.setProperty("--contents-marks-to-right", String(contentsSections.length - index - 0.5));
+  link.append(textCell("contents-label", title.textContent));
+  item.append(link);
+  contentsList.append(item);
+  return { section, link };
+});
+const projectsEntry = contentsEntries.find(({ section }) => section === projectIndex);
+contentsNav.hidden = false;
+
+function setContentsOpen(open) {
+  contentsToggle.setAttribute("aria-expanded", String(open));
+}
+
+contentsToggle.addEventListener("click", () => {
+  setContentsOpen(contentsToggle.getAttribute("aria-expanded") === "false");
+});
+contentsNav.addEventListener("focusin", (event) => {
+  if (event.target.matches(":focus-visible")) contentsNav.setAttribute("data-keyboard", "");
+});
+contentsNav.addEventListener("pointermove", () => contentsNav.removeAttribute("data-keyboard"));
+contentsNav.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && contentsToggle.getAttribute("aria-expanded") === "true") {
+    setContentsOpen(false);
+    contentsToggle.focus();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!contentsNav.contains(event.target)) setContentsOpen(false);
+});
+
+const desktopContentsRail = matchMedia("(min-width: 1200px) and (min-height: 360px) and (pointer: fine)");
+let contentsGesture = null;
+let skipContentsDragClick = false;
+
+function trackContentsGesture(event) {
+  if (event.pointerId !== contentsGesture?.pointerId) return;
+  const { desktop, startX, dragged } = contentsGesture;
+  if (desktop && !dragged && Math.abs(event.clientX - startX) < 4) return;
+  const bounds = contentsList.getBoundingClientRect();
+  if (!bounds.width) return;
+
+  const position = (event.clientX - bounds.left) / bounds.width;
+  const index = Math.max(0, Math.min(contentsEntries.length - 1, Math.floor(position * contentsEntries.length)));
+  const entry = contentsEntries[index];
+  if (entry === contentsGesture.entry) return;
+
+  contentsGesture.dragged = true;
+  contentsGesture.entry.link.removeAttribute("data-scrub-target");
+  contentsGesture.entry = entry;
+  entry.link.setAttribute("data-scrub-target", "");
+  if (desktop) contentsNav.setAttribute("data-scrubbing", "");
+  scrollToPageSection(entry.section, desktop ? "auto" : "instant");
+}
+
+contentsList.addEventListener("pointerdown", (event) => {
+  if (!contentsGesture) skipContentsDragClick = false;
+  const link = event.target.closest(".contents-link");
+  const desktop = desktopContentsRail.matches && event.pointerType === "mouse";
+  if (contentsGesture || (!desktop && !compactViewport.matches) || !link || !event.isPrimary || event.button !== 0
+    || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+  event.preventDefault();
+  if (!desktop) link.setAttribute("data-scrub-target", "");
+  contentsGesture = {
+    pointerId: event.pointerId,
+    entry: contentsEntries.find((entry) => entry.link === link),
+    dragged: false,
+    desktop,
+    startX: event.clientX,
+  };
+  // Capture desktop input on the link so a press without a drag still clicks it.
+  (desktop ? link : contentsList).setPointerCapture(event.pointerId);
+});
+contentsList.addEventListener("pointermove", trackContentsGesture);
+contentsList.addEventListener("dragstart", (event) => {
+  if (contentsGesture?.desktop) event.preventDefault();
+});
+
+function finishContentsGesture(event) {
+  if (event.pointerId !== contentsGesture?.pointerId) return;
+  const released = event.type === "pointerup";
+  if (released) trackContentsGesture(event);
+  const { entry, dragged, desktop } = contentsGesture;
+  entry.link.removeAttribute("data-scrub-target");
+  contentsNav.removeAttribute("data-scrubbing");
+  contentsGesture = null;
+  if (desktop && !dragged) return;
+  if (desktop) skipContentsDragClick = true;
+  if (!released && !dragged) return;
+  if (location.hash !== entry.link.hash) history.pushState(null, "", entry.link.hash);
+  // The desktop scroll is already moving to the last mark when the button is released.
+  if (released && !desktop) scrollToPageSection(entry.section, dragged ? "instant" : "auto");
+}
+
+contentsList.addEventListener("pointerup", finishContentsGesture);
+contentsList.addEventListener("pointercancel", finishContentsGesture);
+contentsList.addEventListener("lostpointercapture", finishContentsGesture);
+contentsList.addEventListener("click", (event) => {
+  if ((!compactViewport.matches && !skipContentsDragClick) || event.detail === 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  skipContentsDragClick = false;
+  event.preventDefault();
+});
+
+let currentContentsLink = null;
+let contentsScrollFrame = 0;
+
+function updateCurrentContentsLink() {
+  contentsScrollFrame = 0;
+  const readingLine = Math.min(120, Math.max(80, window.innerHeight * 0.15));
+  let currentEntry = contentsEntries[0];
+  for (const entry of contentsEntries) {
+    if (entry.section.getBoundingClientRect().top > readingLine) break;
+    currentEntry = entry;
+  }
+  const list = projectIndexContent.getBoundingClientRect();
+  const viewportCenter = window.innerHeight / 2;
+  if (list.top <= viewportCenter && list.bottom >= viewportCenter) currentEntry = projectsEntry;
+
+  if (currentEntry.link === currentContentsLink) return;
+  currentContentsLink?.removeAttribute("aria-current");
+  currentEntry.link.setAttribute("aria-current", "location");
+  currentContentsLink = currentEntry.link;
+}
+
+function scheduleContentsUpdate() {
+  if (!contentsScrollFrame) contentsScrollFrame = requestAnimationFrame(updateCurrentContentsLink);
+}
+
+window.addEventListener("scroll", scheduleContentsUpdate, { passive: true });
+window.addEventListener("resize", scheduleContentsUpdate);
+scheduleContentsUpdate();
+
+function scrollToSection(event) {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+
+  const target = document.getElementById(link.hash.slice(1));
+  if (!target) return;
+
+  event.preventDefault();
+  if (dialog.open) {
+    dialog.close();
+    document.documentElement.classList.remove("menu-open");
+  }
+  if (contentsNav.contains(link)) setContentsOpen(false);
+  target.focus({ preventScroll: true });
+  setDesktopMenu(false);
+  if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+  scrollToPageSection(target);
+}
+document.addEventListener("click", scrollToSection);
+
+if (location.hash) {
+  const section = document.getElementById(location.hash.slice(1));
+  if (section) requestAnimationFrame(() => scrollToPageSection(section, "instant"));
+}
