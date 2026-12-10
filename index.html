@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Свадебный организатор в Санкт-Петербурге. Создаю свадьбы, в которых каждая деталь отражает историю пары">
   <title>Vitalina | Wedding Planner</title>
   <link rel="canonical" href="https://vitalinawed.github.io/">
@@ -14,9 +15,9 @@
   <meta property="og:image" content="https://vitalinawed.github.io/assets/open%20graph%20image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <link rel="stylesheet" href="styles.css?v=desktop-horizontal-nav">
+  <link rel="stylesheet" href="styles.css?v=teal-text-selection">
   <script src="projects.js?v=wedding-photo-comments" defer></script>
-  <script src="site.js?v=desktop-horizontal-nav" defer></script>
+  <script src="site.js?v=stacked-mobile-price" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -37,11 +38,11 @@
     </div>
   </header>
 
-  <dialog class="mobile-menu" id="mobile-menu" aria-label="Навигация по странице">
+  <dialog class="mobile-menu" id="mobile-menu" aria-label="Навигация по странице" autofocus>
     <div class="mobile-bar">
       <a class="wordmark" href="#top" aria-label="VITALINA WED — в начало"><span>VITALINA</span><sup>WED</sup></a>
       <form method="dialog">
-        <button type="submit" aria-label="Закрыть меню" autofocus>Закрыть</button>
+        <button type="submit" aria-label="Закрыть меню">Закрыть</button>
       </form>
     </div>
     <nav aria-label="Разделы сайта">
@@ -49,7 +50,7 @@
       <a href="#price">Прайс</a>
       <a href="#contacts">Контакты</a>
     </nav>
-    <img class="mobile-menu-rings" src="assets/Rings2.svg" alt="" width="370" height="231">
+    <img class="mobile-menu-rings" src="assets/Rings2-retina.png" alt="" width="370" height="231">
   </dialog>
 
   <nav class="contents-nav" aria-label="Содержание страницы" hidden>
@@ -146,11 +147,6 @@
       <div class="price-background" aria-hidden="true">
         <img class="price-rings" src="assets/Rings3_bg.svg" width="1162" height="724" alt="" loading="lazy" decoding="async">
       </div>
-      <div class="price-controls" role="group" aria-label="Листание услуг" hidden>
-        <button type="button" data-price-step="-1">Предыдущая услуга</button>
-        <button type="button" data-price-step="1">Следующая услуга</button>
-        <span class="price-accessible" role="status"></span>
-      </div>
       <div class="price-services">
         <article class="price-service" id="price-planning" aria-labelledby="price-planning-label">
           <h3 class="section-title" id="price-planning-label">Организация</h3>
@@ -210,14 +206,14 @@
         <li><a href="tel:+79657736633">+7 (965) 773-66-33</a></li>
         <li><a href="mailto:vikharevavi@ya.ru">vikharevavi@ya.ru</a></li>
       </ul>
-      <img class="contact-rings" src="assets/rings.svg" alt="Vitalina Kamenshikova. Designed by Veronika Vikhareva" width="389" height="256" loading="lazy" decoding="async">
+      <img class="contact-rings" src="assets/rings-retina.png" alt="Vitalina Kamenshikova. Designed by Veronika Vikhareva" width="389" height="256" loading="lazy" decoding="async">
       <a class="contact-wordmark" href="#top" aria-label="VITALINA WED — в начало">
         <img src="assets/new%20logo.svg" alt="" width="764" height="135" loading="lazy" decoding="async">
       </a>
     </section>
   </main>
-  <dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Просмотр фотографии">
-    <button class="gallery-lightbox-close" type="button" aria-label="Закрыть фотографию" autofocus></button>
+  <dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Просмотр фотографии" autofocus>
+    <button class="gallery-lightbox-close" type="button" aria-label="Закрыть фотографию"></button>
     <div class="gallery-lightbox-navigation" role="group" aria-label="Листание фотографий">
       <button type="button" aria-label="Предыдущее фото"><img src="assets/arrow-left.svg" alt="" width="24" height="24"></button>
       <button type="button" aria-label="Следующее фото"><img src="assets/arrow-right.svg" alt="" width="24" height="24"></button>

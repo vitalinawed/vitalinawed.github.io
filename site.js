@@ -5,21 +5,28 @@ function textCell(className, value) {
   return cell;
 }
 
-// Account for landscape photos covering a narrow desktop frame.
-const galleryPhotoSizes = "(max-width: 619px) 100vw, (max-width: 1023px) calc((100vw - 32px) / 2), calc((100vw - 84px) / 3)";
+// Match the layout media queries in styles.css, including large touch tablets.
+const compactLayout = "((width < 1200px) or ((width <= 1376px) and (any-pointer: coarse)))";
+const desktopLayout = "(width >= 1200px) and ((width > 1376px) or (not (any-pointer: coarse)))";
 const mobileViewport = matchMedia("(max-width: 619px)");
-const compactViewport = matchMedia("(max-width: 1199px)");
-const tabletViewport = matchMedia("(min-width: 620px) and (max-width: 1199px)");
-const landscapeTablet = matchMedia("(min-width: 1024px) and (max-width: 1199px)");
+const compactViewport = matchMedia(compactLayout);
+const tabletViewport = matchMedia(`(width >= 620px) and ${compactLayout}`);
+const landscapeTablet = matchMedia(`(width >= 1024px) and (orientation: landscape) and ${compactLayout}`);
+// Account for landscape photos covering a narrow desktop frame.
+const galleryPhotoSizes = `(max-width: 619px) 100vw, ((width < 1024px) or (orientation: portrait)) and ${compactLayout} calc((100vw - 32px) / 2), calc((100vw - 84px) / 3)`;
 
 const galleryCommentTemplate = document.querySelector("#gallery-comment-template");
+
+function keepShortCommentWordsTogether(text) {
+  return text.replace(/(?<![\p{L}\p{M}\p{N}-])(\p{L}{1,3}[,;:]?) +(?=[«„“(]*[\p{L}\p{N}])/gu, "$1\u00a0");
+}
 
 function createGalleryComment(id, text = "") {
   const comment = galleryCommentTemplate.content.firstElementChild.cloneNode(true);
   comment.id = id;
   const copy = comment.querySelector("p");
   copy.id = `${id}-text`;
-  copy.textContent = text;
+  copy.textContent = keepShortCommentWordsTogether(text);
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "gallery-comment-toggle";
@@ -43,10 +50,11 @@ function setGalleryCommentExpanded(comment, expanded) {
 function mountGalleryComment(projectCase, gallery, frame, photo) {
   const id = `${projectCase.id}-comment-${photo.file.split("/").at(-1)}`;
   const comment = createGalleryComment(id, photo.comment);
+  const copy = comment.querySelector("p");
   if (photo.mobileComment) {
-    comment.querySelector("p").replaceChildren(
-      textCell("gallery-comment-full", photo.comment),
-      textCell("gallery-comment-short", photo.mobileComment),
+    copy.replaceChildren(
+      textCell("gallery-comment-full", copy.textContent),
+      textCell("gallery-comment-short", keepShortCommentWordsTogether(photo.mobileComment)),
     );
   }
   const image = frame.querySelector("img");
@@ -60,14 +68,19 @@ function mountGalleryComment(projectCase, gallery, frame, photo) {
     const slide = frame.getBoundingClientRect();
     if (mobileViewport.matches) {
       const bounds = Math.abs(slide.left - strip.left) <= 1 ? renderedPhotoBounds(image) : null;
+      const belowPhoto = Boolean(bounds) && image.naturalWidth > image.naturalHeight;
       if (bounds) {
-        const bottom = Math.min(bounds.bottom, strip.bottom) - projectCase.getBoundingClientRect().top;
-        comment.style.setProperty("--comment-photo-bottom", `${bottom}px`);
+        const bottom = Math.min(bounds.bottom, strip.bottom);
+        comment.style.setProperty("--comment-photo-bottom", `${bottom - projectCase.getBoundingClientRect().top}px`);
+        if (belowPhoto) comment.style.setProperty("--comment-space-below-photo", `${strip.bottom - bottom}px`);
       }
+      comment.toggleAttribute("data-below-photo", belowPhoto);
       comment.toggleAttribute("data-current-photo", Boolean(bounds));
+      copy.toggleAttribute("data-scrollable", belowPhoto && copy.scrollHeight > copy.clientHeight);
       if (!bounds && comment.hasAttribute("data-expanded")) setGalleryCommentExpanded(comment, false);
       return;
     }
+    copy.removeAttribute("data-scrollable");
     const tablet = tabletViewport.matches;
     const visible = slide.width > 0 && slide.left >= strip.left - 1 && slide.right <= strip.right + 1
       && (tablet || (slide.bottom > 0 && slide.top < window.innerHeight));
@@ -273,12 +286,13 @@ for (const [index, project] of projectsNewestFirst.entries()) {
       });
       const path = "assets/gallery/" + photo.file;
       const widths = photo.webpWidths ?? project.details.galleryWebpWidths;
+      const stem = photo.webpWidths ? path : path.slice(0, path.lastIndexOf("."));
       image.src = photo.webpWidths ? `${path}-${photo.webpWidths[1]}.webp` : path;
+      image.dataset.thumbnailSrc = widths ? `${stem}-${widths[0]}.webp` : path;
 
       const picture = document.createElement("picture");
       if (widths) {
         const source = document.createElement("source");
-        const stem = photo.webpWidths ? path : path.slice(0, path.lastIndexOf("."));
         source.type = "image/webp";
         source.srcset = widths.map((width) => `${stem}-${width}.webp ${width}w`).join(", ");
         source.sizes = galleryPhotoSizes;
@@ -672,8 +686,8 @@ function mountGalleryStripNavigation(gallery) {
   gallery.addEventListener("wheel", reset, { passive: true });
   gallery.addEventListener("pointerdown", (event) => {
     reset();
-    if (tabletViewport.matches && event.isPrimary && event.button === 0) {
-      suppressGalleryClick = false;
+    if (tabletViewport.matches) suppressGalleryClick = false;
+    if (tabletViewport.matches && event.pointerType !== "touch" && event.isPrimary && event.button === 0) {
       tabletDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: gallery.scrollLeft };
       event.target.setPointerCapture(event.pointerId);
     } else if (event.pointerType !== "touch") startSwipe(event, gallery);
@@ -723,6 +737,156 @@ function mountGalleryStripNavigation(gallery) {
   return reset;
 }
 
+function mountMobileGalleryThumbnails(gallery) {
+  const photos = [...gallery.querySelectorAll(".gallery-frame img")];
+  if (!photos.length) return;
+
+  const strip = document.createElement("div");
+  strip.className = "gallery-thumbnails";
+  strip.setAttribute("role", "group");
+  strip.setAttribute("aria-label", "Миниатюры фотографий проекта");
+
+  const buttons = photos.map((photo, index) => {
+    const slot = document.createElement("div");
+    const button = document.createElement("button");
+    const image = document.createElement("img");
+    slot.className = "gallery-thumbnail-slot";
+    button.type = "button";
+    button.dataset.photoIndex = index;
+    button.tabIndex = -1;
+    button.setAttribute("aria-controls", gallery.id);
+    button.setAttribute("aria-label", `Фото ${index + 1} из ${photos.length}${photo.alt ? `: ${photo.alt}` : ""}`);
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.src = photo.dataset.thumbnailSrc;
+    button.append(image);
+    slot.append(button);
+    strip.append(slot);
+    return button;
+  });
+  gallery.after(strip);
+
+  let current = -1;
+  let drag = null;
+  let suppressClick = false;
+  let galleryOffset = -1;
+  let stripOffset = 0;
+  const slots = strip.children;
+  const thumbnailStep = () => slots.length > 1 ? slots[1].offsetLeft - slots[0].offsetLeft : slots[0].offsetWidth;
+  const clampIndex = (index) => Math.max(0, Math.min(photos.length - 1, index));
+
+  function setCurrent(index) {
+    if (index === current) return;
+    if (current >= 0) {
+      buttons[current].removeAttribute("aria-current");
+      buttons[current].tabIndex = -1;
+      slots[current].removeAttribute("data-current-photo");
+    }
+    current = index;
+    buttons[current].setAttribute("aria-current", "true");
+    buttons[current].tabIndex = 0;
+    slots[current].setAttribute("data-current-photo", "");
+  }
+
+  function centerThumbnail(index) {
+    strip.scrollLeft = index * thumbnailStep();
+    stripOffset = strip.scrollLeft;
+  }
+
+  function showPhoto(index) {
+    gallery.scrollLeft = index * gallery.clientWidth;
+    galleryOffset = gallery.scrollLeft;
+  }
+
+  function select(index) {
+    const next = clampIndex(index);
+    setCurrent(next);
+    centerThumbnail(next);
+    showPhoto(next);
+  }
+
+  function syncFromGallery() {
+    if (!mobileViewport.matches || drag?.moving || !gallery.clientWidth) return;
+    const offset = gallery.scrollLeft;
+    if (Math.abs(offset - galleryOffset) < 0.5) return;
+    galleryOffset = offset;
+    const next = clampIndex(Math.round(offset / gallery.clientWidth));
+    if (next === current) return;
+    setCurrent(next);
+    centerThumbnail(next);
+  }
+
+  function syncFromStrip() {
+    if (!mobileViewport.matches) return;
+    const offset = strip.scrollLeft;
+    if (Math.abs(offset - stripOffset) < 0.5) return;
+    stripOffset = offset;
+    const step = thumbnailStep();
+    if (!step) return;
+    const next = clampIndex(Math.round(offset / step));
+    if (next === current) return;
+    setCurrent(next);
+    showPhoto(next);
+  }
+
+  // Keep the initiating strip in control of native scrolling and momentum.
+  gallery.addEventListener("scroll", syncFromGallery, { passive: true });
+  strip.addEventListener("scroll", syncFromStrip, { passive: true });
+  new ResizeObserver(syncFromGallery).observe(gallery);
+
+  strip.addEventListener("click", (event) => {
+    if (suppressClick && event.detail > 0) return;
+    const button = event.target.closest("button");
+    if (button) select(Number(button.dataset.photoIndex));
+  });
+  strip.addEventListener("keydown", (event) => {
+    const destinations = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: photos.length - 1 };
+    const index = destinations[event.key];
+    if (typeof index !== "number") return;
+    event.preventDefault();
+    select(index);
+    buttons[current].focus({ preventScroll: true });
+  });
+
+  strip.addEventListener("pointerdown", (event) => {
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    suppressClick = false;
+    if (event.pointerType === "touch") return;
+    drag = { id: event.pointerId, x: event.clientX, left: strip.scrollLeft, moving: false };
+    event.target.setPointerCapture(event.pointerId);
+  });
+  strip.addEventListener("pointermove", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const distance = drag.x - event.clientX;
+    if (!drag.moving && Math.abs(distance) < 5) return;
+    strip.setAttribute("data-dragging", "");
+    drag.moving = true;
+    suppressClick = true;
+    strip.scrollLeft = drag.left + distance;
+    syncFromStrip();
+  });
+
+  function finishDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    const { moving } = drag;
+    drag = null;
+    strip.removeAttribute("data-dragging");
+    if (moving) select(current);
+  }
+
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) strip.addEventListener(type, finishDrag);
+  mobileViewport.addEventListener("change", () => {
+    drag = null;
+    suppressClick = false;
+    galleryOffset = -1;
+    strip.removeAttribute("data-dragging");
+    syncFromGallery();
+    if (mobileViewport.matches) centerThumbnail(current);
+  });
+  syncFromGallery();
+}
+
 function mountProjectGalleries(projectCases) {
   const galleries = projectCases.map((projectCase) => {
     const gallery = projectCase.querySelector(".gallery");
@@ -730,6 +894,8 @@ function mountProjectGalleries(projectCases) {
     gallery.tabIndex = 0;
     gallery.setAttribute("role", "region");
     gallery.setAttribute("aria-label", "Фотографии проекта");
+    if (mobileViewport.matches) mountMobileGalleryThumbnails(gallery);
+    else mobileViewport.addEventListener("change", () => mountMobileGalleryThumbnails(gallery), { once: true });
     return { gallery, resetNavigation: mountGalleryStripNavigation(gallery) };
   });
   mountGalleryLightbox(galleries);
@@ -745,7 +911,11 @@ function mountProjectGalleries(projectCases) {
   mobileViewport.addEventListener("change", resetGalleries);
   compactViewport.addEventListener("change", resetGalleries);
   landscapeTablet.addEventListener("change", resetGalleries);
+  let galleryViewportWidth = window.innerWidth;
   window.addEventListener("resize", () => {
+    // The browser toolbar can change the height without changing the horizontal strip.
+    if (window.innerWidth === galleryViewportWidth) return;
+    galleryViewportWidth = window.innerWidth;
     for (const { resetNavigation } of galleries) resetNavigation();
   });
 
@@ -754,7 +924,9 @@ function mountProjectGalleries(projectCases) {
 const projectCases = [...document.querySelectorAll(".page > .project-case")];
 if (projectCases.length) mountProjectGalleries(projectCases);
 
+let pageScrollWasRequested = false;
 function scrollToPageSection(section, behavior = "auto") {
+  pageScrollWasRequested = true;
   if (section !== projectIndex) {
     section.scrollIntoView({ behavior });
     return;
@@ -836,8 +1008,8 @@ function mountCompactProjectSwipe() {
 
   page.addEventListener("pointerdown", (event) => {
     if (swipe || !compactViewport.matches || !event.isPrimary || event.button !== 0) return;
-    if (event.target.closest(".case-team-dropdown")) return;
     skipClick = false;
+    if (event.target.closest(".case-team-dropdown, .gallery-thumbnails, .gallery-comment p[data-scrollable]")) return;
     const project = event.target.closest(".project-case.gallery-as-strip");
     if (!project) return;
     swipe = { id: event.pointerId, project, x: event.clientX, y: event.clientY };
@@ -871,6 +1043,81 @@ function mountCompactProjectSwipe() {
 }
 
 mountCompactProjectSwipe();
+
+function mountCompactProjectSettling() {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const hasScrollEnd = "onscrollend" in document;
+  let touchActive = false;
+  let previousY = window.scrollY;
+  let startY = null;
+  let settleTimer;
+
+  function settle() {
+    if (touchActive || startY === null) return;
+    const distance = window.scrollY - startY;
+    startY = null;
+    if (pageScrollWasRequested) {
+      pageScrollWasRequested = false;
+      return;
+    }
+    if (!compactViewport.matches || !distance || document.querySelector("dialog[open]")) return;
+
+    const top = parseFloat(getComputedStyle(projectCases[0]).scrollMarginTop);
+    const bottom = window.innerHeight;
+    const threshold = (bottom - top) * 0.7;
+    for (const project of projectCases) {
+      const bounds = project.getBoundingClientRect();
+      const visible = Math.min(bounds.bottom, bottom) - Math.max(bounds.top, top);
+      if (visible < threshold) continue;
+
+      const offset = bounds.top - top;
+      const visibleAtStart = Math.min(bounds.bottom + distance, bottom) - Math.max(bounds.top + distance, top);
+      // Only pull back after overshooting a project entered during this scroll.
+      if (Math.abs(offset) < 2 || (distance * offset < 0 && visibleAtStart >= threshold)) return;
+      scrollToPageSection(project, reducedMotion.matches ? "instant" : "smooth");
+      return;
+    }
+  }
+
+  function scheduleSettling() {
+    clearTimeout(settleTimer);
+    if (!touchActive) settleTimer = setTimeout(settle, 160);
+  }
+
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY;
+    if (y === previousY) return;
+    if (startY === null) startY = previousY;
+    previousY = y;
+    if (!hasScrollEnd) scheduleSettling();
+  }, { passive: true });
+  if (hasScrollEnd) document.addEventListener("scrollend", settle);
+
+  window.addEventListener("touchstart", () => {
+    if (!touchActive) pageScrollWasRequested = false;
+    touchActive = true;
+    clearTimeout(settleTimer);
+  }, { passive: true });
+
+  function releaseTouch(event) {
+    touchActive = event.touches.length > 0;
+    if (!hasScrollEnd && startY !== null) scheduleSettling();
+  }
+  window.addEventListener("touchend", releaseTouch, { passive: true });
+  window.addEventListener("touchcancel", releaseTouch, { passive: true });
+  window.addEventListener("wheel", (event) => {
+    if (!event.defaultPrevented && !event.ctrlKey && Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      pageScrollWasRequested = false;
+    }
+  }, { passive: true });
+  window.addEventListener("keydown", (event) => {
+    if (!event.defaultPrevented && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
+      pageScrollWasRequested = false;
+    }
+  });
+}
+
+if (projectCases.length) mountCompactProjectSettling();
 
 let hoveredProject = null;
 let focusedProject = null;
@@ -976,85 +1223,6 @@ compactViewport.addEventListener("change", (event) => {
   if (!event.matches && dialog.open) dialog.close();
 });
 
-function mountMobilePrice() {
-  const price = document.getElementById("price");
-  const services = [...price.querySelectorAll(".price-service")];
-  const controls = price.querySelector(".price-controls");
-  const [previousButton, nextButton] = controls.querySelectorAll("button");
-  const status = controls.querySelector('[role="status"]');
-  const contacts = document.getElementById("contacts");
-  const previousSection = projectCases.at(-1) ?? projectIndex;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let activeIndex = 0;
-  let swipe = null;
-
-  function updatePrice() {
-    const paged = mobileViewport.matches;
-    price.toggleAttribute("data-paged", paged);
-    controls.hidden = !paged;
-    for (const [index, service] of services.entries()) {
-      service.inert = paged && index !== activeIndex;
-      service.toggleAttribute("data-before", paged && index < activeIndex);
-    }
-    previousButton.setAttribute("aria-disabled", String(activeIndex === 0));
-    nextButton.setAttribute("aria-disabled", String(activeIndex === services.length - 1));
-    status.textContent = paged ? services[activeIndex].querySelector("h3").textContent : "";
-  }
-
-  function step(direction, continuePage = false) {
-    const nextIndex = activeIndex + direction;
-    const hasService = Boolean(services[nextIndex]);
-    const behavior = reducedMotion.matches ? "instant" : "smooth";
-    const top = price.getBoundingClientRect().top;
-    if (continuePage && Math.abs(top) > 12 && (hasService || top * direction > 0)) {
-      scrollToPageSection(price, behavior);
-      return;
-    }
-    if (hasService) {
-      price.setAttribute("data-price-animated", "");
-      activeIndex = nextIndex;
-      updatePrice();
-    } else if (continuePage) {
-      scrollToPageSection(direction < 0 ? previousSection : contacts, behavior);
-    }
-  }
-
-  price.addEventListener("pointerdown", (event) => {
-    if (!mobileViewport.matches || swipe || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
-    if (event.pointerType === "mouse") event.preventDefault();
-    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    price.setPointerCapture(event.pointerId);
-  });
-  price.addEventListener("pointerup", (event) => {
-    if (swipe?.id !== event.pointerId) return;
-    const vertical = swipe.y - event.clientY;
-    const horizontal = Math.abs(swipe.x - event.clientX);
-    swipe = null;
-    if (mobileViewport.matches && Math.abs(vertical) >= 24 && Math.abs(vertical) > horizontal) {
-      step(Math.sign(vertical), true);
-    }
-  });
-  price.addEventListener("lostpointercapture", (event) => {
-    if (swipe?.id === event.pointerId) swipe = null;
-  });
-  price.addEventListener("keydown", (event) => {
-    if (!mobileViewport.matches || !["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(event.key)) return;
-    event.preventDefault();
-    step(event.key.endsWith("Up") ? -1 : 1, true);
-  });
-  controls.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (button && button.getAttribute("aria-disabled") !== "true") step(Number(button.dataset.priceStep));
-  });
-  mobileViewport.addEventListener("change", () => {
-    price.removeAttribute("data-price-animated");
-    updatePrice();
-  });
-  updatePrice();
-}
-
-mountMobilePrice();
-
 const contentsNav = document.querySelector(".contents-nav");
 const contentsToggle = contentsNav.querySelector(".contents-toggle");
 const contentsList = contentsNav.querySelector(".contents-list");
@@ -1096,18 +1264,19 @@ document.addEventListener("pointerdown", (event) => {
   if (!contentsNav.contains(event.target)) setContentsOpen(false);
 });
 
-const desktopContentsRail = matchMedia("(min-width: 1200px) and (min-height: 360px) and (pointer: fine)");
+const desktopContentsRail = matchMedia(`${desktopLayout} and (height >= 360px) and (pointer: fine)`);
 let contentsGesture = null;
 let skipContentsDragClick = false;
 
 function trackContentsGesture(event) {
   if (event.pointerId !== contentsGesture?.pointerId) return;
-  const { desktop, startX, dragged } = contentsGesture;
+  const { desktop, vertical, startX, dragged } = contentsGesture;
   if (desktop && !dragged && Math.abs(event.clientX - startX) < 4) return;
   const bounds = contentsList.getBoundingClientRect();
-  if (!bounds.width) return;
-
-  const position = (event.clientX - bounds.left) / bounds.width;
+  const length = vertical ? bounds.height : bounds.width;
+  if (!length) return;
+  const offset = vertical ? event.clientY - bounds.top : event.clientX - bounds.left;
+  const position = offset / length;
   const index = Math.max(0, Math.min(contentsEntries.length - 1, Math.floor(position * contentsEntries.length)));
   const entry = contentsEntries[index];
   if (entry === contentsGesture.entry) return;
@@ -1134,6 +1303,7 @@ contentsList.addEventListener("pointerdown", (event) => {
     entry: contentsEntries.find((entry) => entry.link === link),
     dragged: false,
     desktop,
+    vertical: mobileViewport.matches,
     startX: event.clientX,
   };
   // Capture desktop input on the link so a press without a drag still clicks it.
