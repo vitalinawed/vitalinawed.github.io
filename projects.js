@@ -33,19 +33,16 @@ const portfolioProjects = [
       budget: "1.3 млн",
       team: "9 человек",
       teamMembers: [
-        ["Невеста", "vvikwoo"],
-        ["Жених", "ilya_gusikhin"],
-        ["Координатор", "tolko.daa"],
-        ["Фото/Видео", "aaimamov"],
+        ["Невеста", "zinchoka"],
+        ["Жених", "sanchoys_21"],
+        ["Организатор", "vitalina.wed"],
         ["Ведущий", "wedaleksey"],
-        ["Диджей", "vasilkov_mhail"],
-        ["Декор", "vasilkov_mhail"],
-        ["Образ", "wedaleksey"],
-        ["Техника", "vvikwoo"],
-        ["Хореограф", "aaimamov"],
-        ["Площадка", "aaimamov"],
-        ["Торт", "aaimamov"],
-        ["Платье/Образ жениха", "aaimamov"],
+        ["Диджей", "vasilkov_mihail"],
+        ["Фото/видео", "le.storie.d.amore"],
+        ["Декор", "vesna.decor"],
+        ["Свет/звук", "soundwhite.ru"],
+        ["Визажист", "maria_gailyun"],
+        ["Бар", "bar_story_show"],
       ],
       gallery: [
         mosaicRow([245, 245, 325, 325], [163.5, 334.5], [
@@ -53,7 +50,10 @@ const portfolioProjects = [
           mosaicPhoto("14/dscf0116", "2", "Детские фотографии рядом с красной открыткой", { row: "1" }),
           mosaicPhoto("14/dscf0133", "1 / span 2", "Обручальные кольца на рукописном письме", { row: "2" }),
           mosaicPhoto("14/dscf0129", "3", "Кольца и перламутровые сердечки на кружеве", { row: "1 / span 2" }),
-          mosaicPhoto("14/dscf0151", "4", "Зина и Саша на сборах", { row: "1 / span 2" }),
+          mosaicPhoto("14/dscf0151", "4", "Зина и Саша на сборах", {
+            row: "1 / span 2",
+            comment: "ХАЙПОВЫЕ*\n\n*ребята попросили написать, что они хайповые",
+          }),
         ]),
         mosaicRow([384, 186, 186, 384], [278.5, 256], [
           mosaicPhoto("14/dscf0181", "1", "Зина в свадебном платье у окна", { row: "1 / span 2" }),
@@ -65,7 +65,7 @@ const portfolioProjects = [
           }),
           mosaicPhoto("14/dscf0194", "4", "Церемониальная площадка с оранжевыми декорациями у воды", {
             row: "1 / span 2",
-            comment: "Декорации для церемонии Зина тоже сделала сама из листов фанеры и акриловых красок",
+            comment: "Декорации для церемонии ребята также делали сами при помощи листов фанеры и акриловых красок",
           }),
         ]),
         mosaicRow([582, 582], [388, 388], [
@@ -129,6 +129,18 @@ const portfolioProjects = [
     details: {
       budget: "1.5 млн",
       team: "9 человек",
+      teamMembers: [
+        ["Фотограф", "kriszinoveva_ph"],
+        ["Видеограф", "petri.films"],
+        ["Организатор", "vitalina.wed"],
+        ["Ведущий", "sochivko_v"],
+        ["Диджей", "djdanyafedorov"],
+        ["Фотограф", "tati.pastuhova"],
+        ["Визажист", "memari.mua"],
+        ["Причёска", "annamaria.stylist"],
+        ["Декор", "wed.create"],
+        ["Свет", "soundwhite.ru"],
+      ],
       gallery: [
         [
           webPhoto("13/049", "3 / span 2", "1", "3 / 4", { alt: "Алина и Стас обнимаются у церемониальной арки", align: "end" }),
@@ -214,6 +226,15 @@ const portfolioProjects = [
     details: {
       budget: "1.2 млн",
       team: "7 человек",
+      teamMembers: [
+        ["Организатор", "vitalina.wed"],
+        ["Фотограф", "veyderpas_photo"],
+        ["Декор", "nonatalie_"],
+        ["Ведущий", "miheev_k"],
+        ["Визажист", "anastasia_makeup_spb"],
+        ["Техника", "meropro_spb"],
+        ["Площадка", "russianfishing.rest"],
+      ],
       gallery: [
         [
           webPhoto("12/img_1237", "1 / span 4", "1", "3 / 4", { alt: "Портрет Ульяны и Саши крупным планом", align: "end" }),
@@ -252,6 +273,22 @@ const portfolioProjects = [
     details: {
       budget: "1.5 млн",
       team: "8 человек",
+      teamMembers: [
+        ["Невеста", "vvikwoo"],
+        ["Жених", "ilya_gusikhin"],
+        ["Организатор", "vitalina.wed"],
+        ["Координатор", "tolko.daa"],
+        ["Фото/видео", "aaimamov"],
+        ["Ведущий", "wedaleksey"],
+        ["Диджей", "vasilkov_mihail"],
+        ["Декор", "wed.create"],
+        ["Образ", "dashavarentsova_"],
+        ["Техника", "meropro_spb"],
+        ["Хореограф", "gerti.02"],
+        ["Площадка", "vyritsa_village"],
+        ["Торт", "ooh_my_cake"],
+        ["Платье/образ жениха", "v01r00"],
+      ],
       gallery: [
         [
           webPhoto("11/7c209289", "5 / span 4", "1 / span 2", "2 / 3", {
@@ -313,6 +350,19 @@ const portfolioProjects = [
     details: {
       budget: "1.2 млн",
       team: "9 человек",
+      teamMembers: [
+        ["Невеста", "nugaevna"],
+        ["Жених", "r__derevyagin"],
+        ["Организатор", "vitalina.wed"],
+        ["Координатор", "v.ronnieal"],
+        ["Ведущий", "wed.aleksey"],
+        ["Диджей", "vasilkov_mihail"],
+        ["Образ", "maria_gailyun"],
+        ["Фото/видео", "le.storie.d.amore"],
+        ["Декор", "nonatalie_"],
+        ["Техника", "meropro_spb"],
+        ["Бар", "bar_story_show"],
+      ],
       gallery: [
         { variant: "inset-trio", photos: [
           webPhoto("10/img_1221", "1", "2", "2 / 3", { alt: "Невеста с букетом", webpWidths: [360, 720, 995] }),
@@ -464,6 +514,16 @@ const portfolioProjects = [
     details: {
       budget: "1.3 млн",
       team: "6 человек",
+      teamMembers: [
+        ["Организатор", "vitalina.wed"],
+        ["Ведущий", "wedaleksey"],
+        ["Фотограф", "tati.pastuhova"],
+        ["Техника", "meropro_spb"],
+        ["Диджей", "vasilkov_mihail"],
+        ["Причёска", "berezkina.hair"],
+        ["Визажист", "marybeauty_mua"],
+        ["Площадка", "veresk.park"],
+      ],
       gallery: [
         mosaicRow([285, 285, 582], [428.5, 428], [
           mosaicPhoto("05/04", "2", "Саша и Миша на церемонии среди деревьев", {
@@ -491,6 +551,17 @@ const portfolioProjects = [
     details: {
       budget: "1 млн",
       team: "6 человек",
+      teamMembers: [
+        ["Невеста", "dariakrxx"],
+        ["Организатор", "vitalina.wed"],
+        ["Фотограф", "veyderpas_photo"],
+        ["Контентмейкер", "che.ksu"],
+        ["Образ", "anya.muah"],
+        ["Ведущий", "maksivkov"],
+        ["Декор", "kul_decor"],
+        ["Свет/звук", "soundwhite.ru"],
+        ["Площадка", "russianfishing.rest"],
+      ],
       gallery: [
         mosaicRow([582, 582], [472.5, 388], [
           mosaicPhoto("04/17", "2", "Даша с букетом на сборах", { row: "1 / span 2" }),
@@ -533,6 +604,22 @@ const portfolioProjects = [
     details: {
       budget: "1.3 млн",
       team: "8 человек",
+      teamMembers: [
+        ["Организатор", "vitalina.wed"],
+        ["Координатор", "zinovieva.di"],
+        ["Координатор", "tolko.da"],
+        ["Декор", "kul_decor"],
+        ["Ведущий", "serafimka"],
+        ["Диджей", "djreactive98"],
+        ["Фотограф", "aleksandr_piletskiy"],
+        ["Фотограф", "ilya_gusikhin"],
+        ["Контентмейкер", "foto_here"],
+        ["Свет/звук", "soundwhite.ru"],
+        ["Площадка", "russianfishing.rest"],
+        ["Торт", "ooh_my_cake"],
+        ["Украшения", "muse.jwl"],
+        ["Пошив платья", "v01r00"],
+      ],
       responsibilities: "Поиск площадки, составление сметы, разработка концепции, поиск команды, коммуникация с\u00a0подрядчиками, разработка тайминга",
       gallery: [
         mosaicRow([384, 780], [1038], [
@@ -629,6 +716,22 @@ const portfolioProjects = [
     date: "2024-05-21",
     details: {
       team: "10 человек",
+      teamMembers: [
+        ["Организатор", "vitalina.wed"],
+        ["Видеограф", "karpov_film"],
+        ["Фотограф", "theromashka"],
+        ["Площадка", "blanche.spb"],
+        ["Невеста", "d.mlson"],
+        ["Жених", "prokho.raw"],
+        ["Стилист", "lenastrela_"],
+        ["Визажист", "daria.varentsova"],
+        ["Декор", "colortrenddecor"],
+        ["Свет", "soundwhite.ru"],
+        ["Платье", "elenazhir"],
+        ["Костюм", "artem_midda"],
+        ["Кольца", "ringstudio"],
+        ["Украшения", "dreamelephant_wed"],
+      ],
       responsibilities: "Поиск площадки, поиск команды специалистов и коммуникация с\u00a0ними, разработка концепции, презентация проекта подрядчикам, соблюдение тайминга, внедрение новых идей в\u00a0процессе фотосъемки, организация перекуса, публикация готового контента на\u00a0площадки",
       gallery: [
         mosaicRow([285, 285, 186, 384], [256, 159.5], [

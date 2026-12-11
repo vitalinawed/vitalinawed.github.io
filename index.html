@@ -7,6 +7,7 @@
   <meta name="description" content="Свадебный организатор в Санкт-Петербурге. Создаю свадьбы, в которых каждая деталь отражает историю пары">
   <title>Vitalina | Wedding Planner</title>
   <link rel="canonical" href="https://vitalinawed.github.io/">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" sizes="any">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:url" content="https://vitalinawed.github.io/">
@@ -15,9 +16,12 @@
   <meta property="og:image" content="https://vitalinawed.github.io/assets/open%20graph%20image.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <link rel="stylesheet" href="styles.css?v=teal-text-selection">
-  <script src="projects.js?v=wedding-photo-comments" defer></script>
-  <script src="site.js?v=stacked-mobile-price" defer></script>
+  <meta property="og:image:type" content="image/jpeg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://vitalinawed.github.io/assets/open%20graph%20image.jpg">
+  <link rel="stylesheet" href="styles.css?v=multiline-photo-comments">
+  <script src="projects.js?v=complete-project-teams" defer></script>
+  <script src="site.js?v=project-team-availability" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -70,14 +74,19 @@
           <p>Моя любовь к свадебной сфере началась ещё в детстве — с фильмов «Война невест» и «Свадебный переполох». Наблюдая за счастливыми молодожёнами на аллее вечного огня из окна моего дома я представляла, как сама стану невестой... Я прошла этот путь, организовала собственную свадьбу и знаю, насколько важно, чтобы этот день был не только красивым, но и комфортным для пары.</p>
           <p>Объединяя личный опыт, профессиональный подход и внимание к деталям, я помогаю создавать уникальные события, где каждая идея становится реальностью, а подготовка приносит только удовольствие.</p>
           <p>Буду рада стать частью вашей истории!</p>
+          <div class="about-actions">
+            <a class="about-work-link" href="https://www.instagram.com/reel/DMXNiZkMKJ1/?fqnt=MWhxazlteXo5b3R5Nw==" target="_blank" rel="noopener">
+              <span>Посмотреть как я работаю</span><span class="about-work-arrow" aria-hidden="true"></span>
+            </a>
+            <button class="about-like" type="button" aria-label="Нравится сайт" aria-pressed="false" aria-describedby="about-like-count">
+              <span class="about-like-heart" aria-hidden="true">
+                <img class="about-like-default" src="assets/heart.svg?v=40" width="40" height="40" alt="">
+                <img class="about-like-selected" src="assets/heart_click.svg?v=40" width="40" height="40" alt="">
+              </span>
+              <span class="about-like-count" id="about-like-count">17</span>
+            </button>
+          </div>
         </div>
-        <button class="about-like" type="button" aria-label="Нравится сайт" aria-pressed="false" aria-describedby="about-like-count">
-          <span class="about-like-heart" aria-hidden="true">
-            <img class="about-like-default" src="assets/heart.svg?v=40" width="40" height="40" alt="">
-            <img class="about-like-selected" src="assets/heart_click.svg?v=40" width="40" height="40" alt="">
-          </span>
-          <span class="about-like-count" id="about-like-count">17</span>
-        </button>
       </div>
     </section>
 
@@ -89,7 +98,14 @@
           <span class="cell-title"><span class="project-name-label">Название</span><span class="tablet-event-label">Мероприятия</span></span>
           <span class="cell-role">Роль</span><span class="cell-date">Дата</span>
         </div>
-        <ul class="project-list" id="project-list"></ul>
+        <ul class="project-list" id="project-list">
+          <li hidden>
+            <button id="random-project" class="project-line" type="button">
+              <span class="cell-number" aria-hidden="true">?</span>
+              <span class="cell-title">Случайный выбор</span>
+            </button>
+          </li>
+        </ul>
       </div>
       <div class="project-preview" aria-hidden="true">
         <div class="project-preview-frame"></div>

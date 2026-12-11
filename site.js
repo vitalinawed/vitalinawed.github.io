@@ -128,7 +128,7 @@ function mountGalleryComment(projectCase, gallery, frame, photo) {
   new IntersectionObserver(scheduleAlignment).observe(frame);
 }
 
-function mountTeamDropdown(projectCase, members = []) {
+function mountTeamDropdown(projectCase, members) {
   const team = projectCase.querySelector(".case-team");
   const count = team.querySelector('[data-field="team"]');
   const trigger = document.createElement("button");
@@ -142,11 +142,6 @@ function mountTeamDropdown(projectCase, members = []) {
   list.className = "case-team-dropdown";
   list.setAttribute("role", "list");
   list.setAttribute("aria-label", "Команда проекта");
-  if (!members.length) {
-    const empty = document.createElement("li");
-    empty.textContent = "Список подрядчиков пока не добавлен";
-    list.append(empty);
-  }
   for (const [role, handle] of members) {
     const member = document.createElement("li");
     const account = document.createElement("a");
@@ -200,6 +195,8 @@ aboutLike.addEventListener("click", () => {
 });
 
 const projectList = document.querySelector("#project-list");
+const randomProjectButton = projectList.querySelector("#random-project");
+const randomProjectItem = randomProjectButton.parentElement;
 const projectIndex = document.querySelector("#projects");
 const projectIndexContent = projectIndex.querySelector(".project-index-content");
 const projectPreview = document.querySelector(".project-preview");
@@ -226,7 +223,7 @@ for (const [index, project] of projectsNewestFirst.entries()) {
   date.textContent = `${day}.${month} '${year}`;
   row.append(textCell("cell-number", rowNumber), textCell("cell-title", project.title), role, date);
   item.append(row);
-  projectList.append(item);
+  randomProjectItem.before(item);
 
   if (previewFrame && project.preview) {
     const image = document.createElement("img");
@@ -261,7 +258,9 @@ for (const [index, project] of projectsNewestFirst.entries()) {
   for (const field of projectCase.querySelectorAll("[data-field]")) {
     field.textContent = values[field.dataset.field] ?? "—";
   }
-  if (isOrganizer && project.details.team) mountTeamDropdown(projectCase, project.details.teamMembers);
+  if (project.details.team && project.details.teamMembers?.length) {
+    mountTeamDropdown(projectCase, project.details.teamMembers);
+  }
   const heading = projectCase.querySelector("h2");
   const weddingTitle = project.title.match(/^(Свадьба) (.+ и .+)$/);
   if (weddingTitle) {
@@ -361,10 +360,6 @@ function mountGalleryLightbox(galleries) {
   const lightbox = document.querySelector("#gallery-lightbox");
   const closePhoto = lightbox.querySelector(".gallery-lightbox-close");
   const [previousButton, nextButton] = lightbox.querySelectorAll(".gallery-lightbox-navigation button");
-  const lightboxComment = createGalleryComment("gallery-lightbox-comment");
-  lightboxComment.classList.add("gallery-lightbox-comment");
-  lightboxComment.hidden = true;
-  lightbox.append(lightboxComment);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const transparent = { backgroundColor: "rgb(255 255 255 / 0%)" };
   const whiteOverlay = { backgroundColor: "rgb(255 255 255 / 80%)" };
@@ -395,20 +390,21 @@ function mountGalleryLightbox(galleries) {
     nextButton.setAttribute("aria-disabled", String(index >= available.length - 1));
   }
 
-  function updateComment() {
-    const commentId = activePhoto.closest(".gallery-frame").dataset.galleryComment;
-    const source = commentId && document.getElementById(commentId);
-    if (lightboxComment.contains(document.activeElement)) closePhoto.focus({ preventScroll: true });
-    setGalleryCommentExpanded(lightboxComment, false);
-    lightboxComment.hidden = !source || mobileViewport.matches;
-    lightboxComment.toggleAttribute("data-current-photo", !lightboxComment.hidden && tabletViewport.matches);
-    lightbox.removeAttribute("aria-describedby");
-    if (lightboxComment.hidden) {
+  function alignTabletNavigation() {
+    if (!lightbox.open || !tabletViewport.matches) return;
+    const stripNavigation = gallery.parentElement.querySelector(".gallery-strip-navigation");
+    const { top, height } = stripNavigation.getBoundingClientRect();
+    const overlay = lightbox.getBoundingClientRect();
+    const center = top + height / 2 - overlay.top;
+    if (center < 0 || center > overlay.height) {
+      lightbox.style.removeProperty("--lightbox-arrow-center");
       return;
     }
-    lightboxComment.querySelector("p").textContent = (source.querySelector(".gallery-comment-full") ?? source.querySelector("p")).textContent;
-    if (!tabletViewport.matches) lightbox.setAttribute("aria-describedby", lightboxComment.id);
+    lightbox.style.setProperty("--lightbox-arrow-center", `${center}px`);
   }
+
+  window.addEventListener("resize", alignTabletNavigation);
+  window.addEventListener("scroll", alignTabletNavigation, { passive: true });
 
   function finishClose() {
     const position = gallery.scrollLeft;
@@ -424,8 +420,6 @@ function mountGalleryLightbox(galleries) {
   function close() {
     if (closing) return;
     pendingPhoto = null;
-    lightboxComment.hidden = true;
-    lightbox.removeAttribute("aria-describedby");
     const fullPhoto = closePhoto.querySelector("img");
     const frame = activePhoto.closest(".gallery-frame");
     const radius = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
@@ -508,7 +502,6 @@ function mountGalleryLightbox(galleries) {
       opening = [exit, enter];
     }
     updateNavigation(available);
-    updateComment();
 
     const bounds = next.closest(".gallery-frame").getBoundingClientRect();
     const strip = gallery.getBoundingClientRect();
@@ -557,9 +550,6 @@ function mountGalleryLightbox(galleries) {
 
   previousButton.addEventListener("click", () => stepPhoto(-1));
   nextButton.addEventListener("click", () => stepPhoto(1));
-  tabletViewport.addEventListener("change", () => {
-    if (lightbox.open && !closing) updateComment();
-  });
   lightbox.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -599,8 +589,8 @@ function mountGalleryLightbox(galleries) {
       activePhoto = photo;
       suppressCloseClick = false;
       updateNavigation();
-      updateComment();
       lightbox.showModal();
+      alignTabletNavigation();
 
       const keyframes = reducedMotion.matches ? null : photoZoomKeyframes(photo, gallery, lightbox, radius);
       if (!keyframes) {
@@ -616,7 +606,106 @@ function mountGalleryLightbox(galleries) {
   }
 }
 
+function mountTouchGalleryInertia(strip, viewport, snapToFrame = false) {
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let gesture = null;
+  let animation = 0;
+  let suppressClick = false;
+
+  function stop() {
+    cancelAnimationFrame(animation);
+    animation = 0;
+    strip.removeAttribute("data-touch-scrolling");
+  }
+
+  strip.addEventListener("pointerdown", (event) => {
+    if (!viewport.matches || event.pointerType !== "touch" || !event.isPrimary) return;
+    stop();
+    suppressClick = false;
+    gesture = {
+      id: event.pointerId, x: event.clientX, y: event.clientY, left: strip.scrollLeft,
+      lastX: event.clientX, time: event.timeStamp, velocity: 0, moving: false,
+    };
+    strip.setAttribute("data-touch-scrolling", "");
+  });
+
+  strip.addEventListener("pointermove", (event) => {
+    if (gesture?.id !== event.pointerId) return;
+    const distance = gesture.x - event.clientX;
+    const vertical = Math.abs(gesture.y - event.clientY);
+    if (!gesture.moving) {
+      if (Math.max(Math.abs(distance), vertical) < 8) return;
+      if (vertical >= Math.abs(distance)) {
+        gesture = null;
+        stop();
+        return;
+      }
+      gesture.moving = true;
+      suppressClick = true;
+      strip.setPointerCapture(event.pointerId);
+    }
+    const elapsed = event.timeStamp - gesture.time;
+    if (elapsed > 0) gesture.velocity = (gesture.lastX - event.clientX) / Math.max(8, elapsed);
+    gesture.lastX = event.clientX;
+    gesture.time = event.timeStamp;
+    strip.scrollLeft = gesture.left + distance;
+  });
+
+  function finish(event) {
+    if (event.type === "lostpointercapture" && event.target !== strip) return;
+    if (gesture?.id !== event.pointerId) return;
+    const { moving, time, velocity } = gesture;
+    gesture = null;
+    if (!moving) {
+      stop();
+      return;
+    }
+    if (event.type === "pointerup") event.preventDefault();
+
+    const first = strip.firstElementChild;
+    const stride = first.getBoundingClientRect().width + (parseFloat(getComputedStyle(strip).columnGap) || 0);
+    const end = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    const clamp = (left) => Math.max(0, Math.min(end, left));
+    const start = clamp(strip.scrollLeft);
+    const coast = event.type === "pointerup" && !reducedMotion.matches && event.timeStamp - time < 90;
+    const projection = coast ? velocity * (snapToFrame ? 240 : 360) : 0;
+    const limit = stride * 5;
+    const projected = clamp(start + Math.max(-limit, Math.min(limit, projection)));
+    const target = snapToFrame && stride > 0 ? clamp(Math.round(projected / stride) * stride) : projected;
+    const travel = target - start;
+    if (reducedMotion.matches || Math.abs(travel) < 1) {
+      strip.scrollLeft = target;
+      stop();
+      return;
+    }
+    const duration = Math.min(780, 220 + 110 * Math.abs(travel) / stride);
+    const started = performance.now();
+    function advance(now) {
+      const progress = Math.min(1, (now - started) / duration);
+      strip.scrollLeft = start + travel * (1 - (1 - progress) ** 3);
+      if (progress < 1) animation = requestAnimationFrame(advance);
+      else stop();
+    }
+    animation = requestAnimationFrame(advance);
+  }
+
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) strip.addEventListener(type, finish);
+  strip.addEventListener("click", (event) => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+  strip.addEventListener("wheel", stop, { passive: true });
+  viewport.addEventListener("change", () => {
+    gesture = null;
+    suppressClick = false;
+    stop();
+  });
+}
+
 function mountGalleryStripNavigation(gallery) {
+  mountTouchGalleryInertia(gallery, tabletViewport);
   const navigation = document.querySelector(".gallery-lightbox-navigation").cloneNode(true);
   navigation.className = "gallery-strip-navigation";
   gallery.after(navigation);
@@ -766,6 +855,7 @@ function mountMobileGalleryThumbnails(gallery) {
     return button;
   });
   gallery.after(strip);
+  mountTouchGalleryInertia(strip, mobileViewport, true);
 
   let current = -1;
   let drag = null;
@@ -1268,11 +1358,17 @@ const desktopContentsRail = matchMedia(`${desktopLayout} and (height >= 360px) a
 let contentsGesture = null;
 let skipContentsDragClick = false;
 
+function isOverMobileContents(event, bounds) {
+  return event.clientY >= bounds.top && event.clientY < bounds.bottom
+    && event.clientX >= bounds.left - 8 && event.clientX <= bounds.right + 8;
+}
+
 function trackContentsGesture(event) {
   if (event.pointerId !== contentsGesture?.pointerId) return;
-  const { desktop, vertical, startX, dragged } = contentsGesture;
+  const { desktop, vertical, startX, startY, dragged } = contentsGesture;
   if (desktop && !dragged && Math.abs(event.clientX - startX) < 4) return;
   const bounds = contentsList.getBoundingClientRect();
+  if (vertical && (!isOverMobileContents(event, bounds) || (!dragged && Math.abs(event.clientY - startY) < 4))) return;
   const length = vertical ? bounds.height : bounds.width;
   if (!length) return;
   const offset = vertical ? event.clientY - bounds.top : event.clientX - bounds.left;
@@ -1286,7 +1382,7 @@ function trackContentsGesture(event) {
   contentsGesture.entry = entry;
   entry.link.setAttribute("data-scrub-target", "");
   if (desktop) contentsNav.setAttribute("data-scrubbing", "");
-  scrollToPageSection(entry.section, desktop ? "auto" : "instant");
+  scrollToPageSection(entry.section, desktop || vertical ? "auto" : "instant");
 }
 
 contentsList.addEventListener("pointerdown", (event) => {
@@ -1305,6 +1401,7 @@ contentsList.addEventListener("pointerdown", (event) => {
     desktop,
     vertical: mobileViewport.matches,
     startX: event.clientX,
+    startY: event.clientY,
   };
   // Capture desktop input on the link so a press without a drag still clicks it.
   (desktop ? link : contentsList).setPointerCapture(event.pointerId);
@@ -1317,17 +1414,18 @@ contentsList.addEventListener("dragstart", (event) => {
 function finishContentsGesture(event) {
   if (event.pointerId !== contentsGesture?.pointerId) return;
   const released = event.type === "pointerup";
-  if (released) trackContentsGesture(event);
-  const { entry, dragged, desktop } = contentsGesture;
+  if (released && !contentsGesture.vertical) trackContentsGesture(event);
+  const { entry, dragged, desktop, vertical } = contentsGesture;
   entry.link.removeAttribute("data-scrub-target");
   contentsNav.removeAttribute("data-scrubbing");
   contentsGesture = null;
   if (desktop && !dragged) return;
   if (desktop) skipContentsDragClick = true;
   if (!released && !dragged) return;
+  if (vertical && !dragged && !isOverMobileContents(event, entry.link.getBoundingClientRect())) return;
   if (location.hash !== entry.link.hash) history.pushState(null, "", entry.link.hash);
-  // The desktop scroll is already moving to the last mark when the button is released.
-  if (released && !desktop) scrollToPageSection(entry.section, dragged ? "instant" : "auto");
+  // Smooth scrubbing already moves toward the last mark without a second jump on release.
+  if (released && !desktop && !(vertical && dragged)) scrollToPageSection(entry.section, dragged ? "instant" : "auto");
 }
 
 contentsList.addEventListener("pointerup", finishContentsGesture);
@@ -1368,6 +1466,22 @@ window.addEventListener("scroll", scheduleContentsUpdate, { passive: true });
 window.addEventListener("resize", scheduleContentsUpdate);
 scheduleContentsUpdate();
 
+function navigateToSection(target) {
+  target.focus({ preventScroll: true });
+  setDesktopMenu(false);
+  const hash = `#${target.id}`;
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  scrollToPageSection(target);
+}
+
+if (projectCases.length) {
+  randomProjectItem.hidden = false;
+  randomProjectButton.addEventListener("click", () => {
+    const index = Math.floor(Math.random() * projectCases.length);
+    navigateToSection(projectCases[index]);
+  });
+}
+
 function scrollToSection(event) {
   const link = event.target.closest('a[href^="#"]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -1381,10 +1495,7 @@ function scrollToSection(event) {
     document.documentElement.classList.remove("menu-open");
   }
   if (contentsNav.contains(link)) setContentsOpen(false);
-  target.focus({ preventScroll: true });
-  setDesktopMenu(false);
-  if (location.hash !== link.hash) history.pushState(null, "", link.hash);
-  scrollToPageSection(target);
+  navigateToSection(target);
 }
 document.addEventListener("click", scrollToSection);
 
