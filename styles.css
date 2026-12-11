@@ -25,6 +25,7 @@
 :root {
   --ink: #111;
   --paper: #fff;
+  --photo-placeholder: #e0eaea;
   --mobile-overlay-opacity: 80%;
   --muted-ink: color-mix(in srgb, var(--ink) 40%, transparent);
   --accent: #536a65;
@@ -107,7 +108,7 @@ a { color: inherit; }
   .about-like:hover .about-like-heart { transform: scale(1.08); }
 }
 
-.media { background: #f0eeeb; overflow: hidden; }
+.media { background: var(--photo-placeholder); overflow: hidden; }
 .media picture { display: block; width: 100%; height: 100%; }
 .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
@@ -151,6 +152,7 @@ a { color: inherit; }
   position: absolute;
   inset: 0 0 auto;
   aspect-ratio: 16 / 9;
+  background: var(--photo-placeholder);
   opacity: 0;
   clip-path: inset(0 100% 0 0);
   transform: translateY(calc(var(--preview-y, 0px) - 50%));
@@ -258,7 +260,6 @@ a { color: inherit; }
   visibility: visible;
   z-index: 1;
 }
-.gallery-comment[data-current-photo] > .gallery-comment-avatar { display: none; }
 .gallery-comment[data-current-photo] .gallery-comment-toggle {
   display: grid;
   position: relative;
@@ -272,9 +273,15 @@ a { color: inherit; }
 }
 .gallery-comment[data-current-photo] p {
   grid-area: 1 / 2;
+  opacity: 0;
   visibility: hidden;
+  transition: opacity 180ms ease, visibility 180ms;
 }
-.gallery-comment[data-current-photo][data-expanded] p { visibility: visible; }
+.gallery-comment[data-current-photo][data-expanded] p {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .gallery-comment[data-current-photo] .gallery-comment-toggle img,
   .gallery-comment[data-current-photo][data-expanded] p {
@@ -397,7 +404,7 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
 :is(.gallery-lightbox-navigation, .gallery-strip-navigation) button { pointer-events: auto; }
 :is(.gallery-lightbox-navigation, .gallery-strip-navigation) img { display: block; }
 :is(.gallery-lightbox-navigation button, .gallery-strip-navigation button, .gallery-thumbnail-slot button) { position: relative; }
-:is(.gallery-photo-open:not([data-returned-focus]), .gallery-lightbox-close, .gallery-lightbox-navigation button, .gallery-strip-navigation button, .gallery-comment-toggle, .gallery-thumbnail-slot button):focus-visible::after {
+:is(.gallery-photo-open:not([data-returned-focus]), .gallery-strip-navigation button, .gallery-comment-toggle, .gallery-thumbnail-slot button):focus-visible::after {
   content: "";
   position: absolute;
   inset-inline-start: 50%;
@@ -410,6 +417,7 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
   background: var(--paper);
   pointer-events: none;
 }
+.gallery-lightbox-navigation button:focus-visible img { scale: 1.15; }
 @supports (mix-blend-mode: difference) {
   .gallery-lightbox-navigation, .gallery-strip-navigation { color: #fff; mix-blend-mode: difference; }
   :is(.gallery-lightbox-navigation, .gallery-strip-navigation) img { filter: invert(1); }
@@ -798,8 +806,8 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
     min-block-size: 0;
     max-block-size: none;
     aspect-ratio: auto;
-    background: var(--paper);
   }
+  .gallery-as-strip .gallery-frame[data-photo-loaded] { background: var(--paper); }
   .gallery-as-strip .gallery-frame picture {
     /* Leave the same space below the image as the header takes above it. */
     block-size: max(min(100%, 5rem), calc(200% - var(--page-viewport-height)));
@@ -1012,7 +1020,8 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
   .case-details { display: block; grid-area: 2 / 2; }
   .case-details > div, .case-details > div > p { display: inline; }
   .case-details:has(:is(.case-agency, .case-budget):not([hidden])) .case-details-separator { display: inline; }
-  .case-team-dropdown { text-align: end; }
+  .case-team { position: static; }
+  .case-team-dropdown { inset-block-start: 100%; inset-inline-end: 0; text-align: end; }
   .price {
     --price-rings-width: calc((100vw - 2 * var(--margin)) * 1.55);
     --price-rings-left: calc(50% - var(--price-rings-width) * 0.565);
@@ -1047,10 +1056,13 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
     --thumbnail-gap: 4px;
     --thumbnail-active-spacing: 8px;
     --thumbnail-inset: 8px;
+    /* Grow into the existing section gap without moving the project anchors. */
+    --gallery-viewport-extension: clamp(0px, calc(100dvh - var(--page-viewport-height)), var(--section-gap));
     grid-template-rows: auto minmax(0, 1fr) calc(var(--thumbnail-inset) + var(--thumbnail-height) + max(var(--thumbnail-inset), var(--page-bottom-inset)));
   }
   .gallery-as-strip .gallery {
     margin-inline: calc(-1 * var(--margin));
+    margin-block-end: calc(-1 * var(--gallery-viewport-extension));
     grid-auto-columns: 100%;
     gap: 0;
     scroll-snap-type: x mandatory;
@@ -1066,11 +1078,13 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
   .gallery-as-strip .gallery-photo-open { display: none; }
   .gallery-as-strip .gallery-strip-navigation { display: none; }
   .gallery-thumbnails {
+    --thumbnail-shift: calc(var(--thumbnail-active-spacing) - var(--thumbnail-gap));
     grid-row: 3;
     display: flex;
     gap: var(--thumbnail-gap);
     margin: var(--thumbnail-inset) calc(-1 * var(--margin)) 0;
     block-size: var(--thumbnail-height);
+    translate: 0 var(--gallery-viewport-extension);
     overflow: auto hidden;
     scrollbar-width: none;
     overscroll-behavior-x: contain;
@@ -1083,30 +1097,34 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
     content: "";
     flex: 0 0 calc((100% - var(--thumbnail-width)) / 2 - var(--thumbnail-gap));
   }
-  .gallery-thumbnails:is([data-dragging], [data-touch-scrolling]) { scroll-snap-type: none; }
+  .gallery-thumbnails:is([data-dragging], [data-touch-scrolling]) {
+    --thumbnail-shift: 0px;
+    scroll-snap-type: none;
+  }
   .gallery-thumbnail-slot {
     flex: 0 0 var(--thumbnail-width);
     scroll-snap-align: center;
+    --thumbnail-direction: 1;
   }
+  .gallery-thumbnail-slot[data-before-current] { --thumbnail-direction: -1; }
+  .gallery-thumbnail-slot[data-current-photo] { --thumbnail-direction: 0; }
   .gallery-thumbnail-slot button {
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    background: #f0eeeb;
+    background: var(--photo-placeholder);
     overflow: hidden;
+    transform: translateX(calc(var(--thumbnail-direction) * var(--thumbnail-shift)));
   }
   @media (prefers-reduced-motion: no-preference) {
     .gallery-thumbnail-slot button {
-      transition: translate 220ms cubic-bezier(.2, .75, .25, 1), border-radius 220ms ease-out;
+      transition: transform 380ms ease-in-out, border-radius 220ms ease-out;
+    }
+    .gallery-thumbnails:is([data-dragging], [data-touch-scrolling]) button {
+      transition-duration: 120ms, 220ms;
     }
   }
   .gallery-thumbnails button[aria-current="true"] { border-radius: 4px; }
-  .gallery-thumbnails:not([data-dragging], [data-touch-scrolling]) .gallery-thumbnail-slot:has(~ [data-current-photo]) button {
-    translate: calc(var(--thumbnail-gap) - var(--thumbnail-active-spacing));
-  }
-  .gallery-thumbnails:not([data-dragging], [data-touch-scrolling]) .gallery-thumbnail-slot[data-current-photo] ~ .gallery-thumbnail-slot button {
-    translate: calc(var(--thumbnail-active-spacing) - var(--thumbnail-gap));
-  }
   .gallery-thumbnails img {
     display: block;
     inline-size: 100%;
@@ -1132,7 +1150,7 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
     max-block-size: max(36px, calc(var(--comment-space-below-photo) - var(--margin)));
     overflow-y: auto;
   }
-  .gallery-as-strip .gallery-comment p[data-scrollable] {
+  .gallery-as-strip .gallery-comment[data-expanded] p[data-scrollable] {
     overscroll-behavior-y: contain;
     pointer-events: auto;
     touch-action: pan-y;
@@ -1304,7 +1322,7 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
   .desktop-nav .wordmark[aria-expanded="true"] + .desktop-menu > div { transition: none; }
   .project-preview-frame, .project-preview-frame img { transition: none; }
   .gallery-as-strip .gallery .gallery-frame, .gallery-as-strip .gallery-comment,
-  .gallery-comment p, .gallery-comment-avatar { transition: none; }
+  .gallery-comment[data-current-photo] p, .gallery-comment-avatar { transition: none; }
   .contents-link::before, .contents-label { transition: none; }
   :is(:is(a, button).project-line, .desktop-menu a, .mobile-menu nav a, .contact-methods a, .case-team-account, .text-link, .about-work-link) { transition: none; }
 }

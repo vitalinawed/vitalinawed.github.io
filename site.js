@@ -16,41 +16,32 @@ const landscapeTablet = matchMedia(`(width >= 1024px) and (orientation: landscap
 const galleryPhotoSizes = `(max-width: 619px) 100vw, ((width < 1024px) or (orientation: portrait)) and ${compactLayout} calc((100vw - 32px) / 2), calc((100vw - 84px) / 3)`;
 
 const galleryCommentTemplate = document.querySelector("#gallery-comment-template");
+const commentCanHover = matchMedia("(hover: hover)");
+let openGalleryComment = null;
+
+function closeCommentOutside(target) {
+  if (openGalleryComment && !openGalleryComment.element.contains(target)) openGalleryComment.close();
+}
+
+document.addEventListener("pointerdown", (event) => closeCommentOutside(event.target), { capture: true });
+document.addEventListener("focusin", (event) => closeCommentOutside(event.target));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") openGalleryComment?.close();
+});
+window.addEventListener("scroll", () => openGalleryComment?.close(), { passive: true });
+compactViewport.addEventListener("change", () => openGalleryComment?.close());
 
 function keepShortCommentWordsTogether(text) {
   return text.replace(/(?<![\p{L}\p{M}\p{N}-])(\p{L}{1,3}[,;:]?) +(?=[«„“(]*[\p{L}\p{N}])/gu, "$1\u00a0");
 }
 
-function createGalleryComment(id, text = "") {
+function mountGalleryComment(projectCase, gallery, frame, photo) {
+  const id = `${projectCase.id}-comment-${photo.file.split("/").at(-1)}`;
   const comment = galleryCommentTemplate.content.firstElementChild.cloneNode(true);
   comment.id = id;
   const copy = comment.querySelector("p");
   copy.id = `${id}-text`;
-  copy.textContent = keepShortCommentWordsTogether(text);
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "gallery-comment-toggle";
-  toggle.setAttribute("aria-label", "Комментарий к фотографии");
-  toggle.setAttribute("aria-controls", copy.id);
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.append(comment.querySelector(".gallery-comment-avatar").cloneNode(true));
-  toggle.addEventListener("click", (event) => {
-    if (event.pointerType === "mouse" && !compactViewport.matches && toggle.matches(":hover")) return;
-    setGalleryCommentExpanded(comment, !comment.hasAttribute("data-expanded"));
-  });
-  comment.append(toggle);
-  return comment;
-}
-
-function setGalleryCommentExpanded(comment, expanded) {
-  comment.toggleAttribute("data-expanded", expanded);
-  comment.querySelector(".gallery-comment-toggle").setAttribute("aria-expanded", String(expanded));
-}
-
-function mountGalleryComment(projectCase, gallery, frame, photo) {
-  const id = `${projectCase.id}-comment-${photo.file.split("/").at(-1)}`;
-  const comment = createGalleryComment(id, photo.comment);
-  const copy = comment.querySelector("p");
+  copy.textContent = keepShortCommentWordsTogether(photo.comment);
   if (photo.mobileComment) {
     copy.replaceChildren(
       textCell("gallery-comment-full", copy.textContent),
@@ -59,10 +50,26 @@ function mountGalleryComment(projectCase, gallery, frame, photo) {
   }
   const image = frame.querySelector("img");
   const avatar = comment.querySelector(".gallery-comment-toggle");
+  avatar.setAttribute("aria-controls", copy.id);
   gallery.after(comment);
   frame.dataset.galleryComment = comment.id;
 
-  let alignmentFrame = 0;
+  const entry = { element: comment, close: () => setExpanded(false) };
+
+  function setExpanded(expanded) {
+    if (comment.hasAttribute("data-expanded") === expanded) return;
+    if (expanded) {
+      openGalleryComment?.close();
+      openGalleryComment = entry;
+    } else {
+      openGalleryComment = null;
+      frame.removeAttribute("data-comment-avatar-hover");
+    }
+    comment.toggleAttribute("data-expanded", expanded);
+    avatar.setAttribute("aria-expanded", String(expanded));
+    copy.setAttribute("aria-hidden", String(!expanded));
+  }
+
   function alignComment() {
     const strip = gallery.getBoundingClientRect();
     const slide = frame.getBoundingClientRect();
@@ -77,7 +84,7 @@ function mountGalleryComment(projectCase, gallery, frame, photo) {
       comment.toggleAttribute("data-below-photo", belowPhoto);
       comment.toggleAttribute("data-current-photo", Boolean(bounds));
       copy.toggleAttribute("data-scrollable", belowPhoto && copy.scrollHeight > copy.clientHeight);
-      if (!bounds && comment.hasAttribute("data-expanded")) setGalleryCommentExpanded(comment, false);
+      if (!bounds) setExpanded(false);
       return;
     }
     copy.removeAttribute("data-scrollable");
@@ -92,40 +99,44 @@ function mountGalleryComment(projectCase, gallery, frame, photo) {
       comment.style.setProperty("--comment-frame-width", `${width}px`);
     }
     comment.toggleAttribute("data-current-photo", visible);
-    if (!visible) {
-      frame.removeAttribute("data-comment-avatar-hover");
-      if (comment.hasAttribute("data-expanded")) setGalleryCommentExpanded(comment, false);
-    }
+    if (!visible) setExpanded(false);
   }
 
+  avatar.addEventListener("click", (event) => {
+    if (event.pointerType === "mouse" && !compactViewport.matches && avatar.matches(":hover")) return;
+    setExpanded(!comment.hasAttribute("data-expanded"));
+  });
+  avatar.addEventListener("pointerenter", (event) => {
+    if (compactViewport.matches || event.pointerType === "touch" || !commentCanHover.matches) return;
+    frame.setAttribute("data-comment-avatar-hover", "");
+    setExpanded(true);
+  });
+  avatar.addEventListener("pointerleave", () => {
+    if (frame.hasAttribute("data-comment-avatar-hover")) setExpanded(false);
+  });
+
+  return alignComment;
+}
+
+function observeGalleryComments(gallery, comments) {
+  let alignmentFrame = 0;
   function scheduleAlignment() {
     if (alignmentFrame) return;
     alignmentFrame = requestAnimationFrame(() => {
       alignmentFrame = 0;
-      alignComment();
+      for (const align of comments.values()) align();
     });
   }
 
-  gallery.addEventListener("scroll", scheduleAlignment, { passive: true });
-  const canHover = matchMedia("(hover: hover)");
-  avatar.addEventListener("pointerenter", (event) => {
-    if (compactViewport.matches || event.pointerType === "touch" || !canHover.matches) return;
-    frame.setAttribute("data-comment-avatar-hover", "");
-    setGalleryCommentExpanded(comment, true);
-  });
-  avatar.addEventListener("pointerleave", () => {
-    if (!frame.hasAttribute("data-comment-avatar-hover")) return;
-    frame.removeAttribute("data-comment-avatar-hover");
-    setGalleryCommentExpanded(comment, false);
-  });
-  compactViewport.addEventListener("change", () => {
-    frame.removeAttribute("data-comment-avatar-hover");
-    setGalleryCommentExpanded(comment, false);
+  gallery.addEventListener("scroll", () => {
+    if (openGalleryComment?.element.parentElement === gallery.parentElement) openGalleryComment.close();
     scheduleAlignment();
-  });
-  image.addEventListener("load", scheduleAlignment);
+  }, { passive: true });
+  gallery.addEventListener("load", scheduleAlignment, { capture: true });
+  compactViewport.addEventListener("change", scheduleAlignment);
   new ResizeObserver(scheduleAlignment).observe(gallery);
-  new IntersectionObserver(scheduleAlignment).observe(frame);
+  const visibility = new IntersectionObserver(scheduleAlignment);
+  for (const frame of comments.keys()) visibility.observe(frame);
 }
 
 function mountTeamDropdown(projectCase, members) {
@@ -186,12 +197,30 @@ function mountTeamDropdown(projectCase, members) {
 
 const aboutLike = document.querySelector(".about-like");
 const likeCount = document.querySelector("#about-like-count");
-const initialLikeCount = Number(likeCount.textContent);
+const likeStorageKey = "vitalinawed:liked";
+
+function renderLike(liked) {
+  aboutLike.setAttribute("aria-pressed", String(liked));
+  likeCount.textContent = liked ? "1" : "0";
+}
+
+try {
+  renderLike(localStorage.getItem(likeStorageKey) === "1");
+} catch {
+  renderLike(false);
+}
 
 aboutLike.addEventListener("click", () => {
   const liked = aboutLike.getAttribute("aria-pressed") === "false";
-  aboutLike.setAttribute("aria-pressed", String(liked));
-  likeCount.textContent = String(initialLikeCount + Number(liked));
+  renderLike(liked);
+  try {
+    localStorage.setItem(likeStorageKey, liked ? "1" : "0");
+  } catch {
+    // Keep the toggle usable when the browser blocks storage.
+  }
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === likeStorageKey || event.key === null) renderLike(event.newValue === "1");
 });
 
 const projectList = document.querySelector("#project-list");
@@ -271,6 +300,7 @@ for (const [index, project] of projectsNewestFirst.entries()) {
   projectCase.setAttribute("aria-labelledby", heading.id);
 
   const gallery = projectCase.querySelector(".gallery");
+  const comments = new Map();
   for (const layout of project.details.gallery ?? []) {
     for (const photo of layout.photos ?? layout) {
       const frame = document.createElement("figure");
@@ -282,6 +312,7 @@ for (const [index, project] of projectsNewestFirst.entries()) {
       image.alt = photo.alt ?? "";
       image.addEventListener("load", () => {
         image.toggleAttribute("data-portrait", image.naturalHeight > image.naturalWidth);
+        frame.setAttribute("data-photo-loaded", "");
       });
       const path = "assets/gallery/" + photo.file;
       const widths = photo.webpWidths ?? project.details.galleryWebpWidths;
@@ -300,10 +331,11 @@ for (const [index, project] of projectsNewestFirst.entries()) {
       picture.append(image);
       frame.append(picture);
       gallery.append(frame);
-      if (photo.comment) mountGalleryComment(projectCase, gallery, frame, photo);
+      if (photo.comment) comments.set(frame, mountGalleryComment(projectCase, gallery, frame, photo));
     }
   }
   caseTemplate.before(projectCase);
+  if (comments.size) observeGalleryComments(gallery, comments);
 }
 
 function renderedPhotoBounds(photo) {
@@ -578,9 +610,7 @@ function mountGalleryLightbox(galleries) {
       const photo = frame.querySelector("img");
       if (photo.hidden) return;
 
-      for (const comment of document.querySelectorAll(".gallery-as-strip .gallery-comment[data-expanded]")) {
-        setGalleryCommentExpanded(comment, false);
-      }
+      openGalleryComment?.close();
       const radius = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
       const fullPhoto = createFullPhoto(photo);
       closePhoto.replaceChildren(fullPhoto);
@@ -857,17 +887,22 @@ function mountMobileGalleryThumbnails(gallery) {
   gallery.after(strip);
   mountTouchGalleryInertia(strip, mobileViewport, true);
 
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let current = -1;
   let drag = null;
   let suppressClick = false;
   let galleryOffset = -1;
   let stripOffset = 0;
+  let stripTarget = null;
   const slots = strip.children;
   const thumbnailStep = () => slots.length > 1 ? slots[1].offsetLeft - slots[0].offsetLeft : slots[0].offsetWidth;
   const clampIndex = (index) => Math.max(0, Math.min(photos.length - 1, index));
 
   function setCurrent(index) {
     if (index === current) return;
+    for (let slot = Math.max(0, Math.min(current, index)); slot < Math.max(current, index); slot += 1) {
+      slots[slot].toggleAttribute("data-before-current", slot < index);
+    }
     if (current >= 0) {
       buttons[current].removeAttribute("aria-current");
       buttons[current].tabIndex = -1;
@@ -879,9 +914,12 @@ function mountMobileGalleryThumbnails(gallery) {
     slots[current].setAttribute("data-current-photo", "");
   }
 
-  function centerThumbnail(index) {
-    strip.scrollLeft = index * thumbnailStep();
-    stripOffset = strip.scrollLeft;
+  function centerThumbnail(index, animate = false) {
+    const left = index * thumbnailStep();
+    const smooth = animate && !reducedMotion.matches && Math.abs(strip.scrollLeft - left) > 0.5;
+    stripTarget = smooth ? left : null;
+    strip.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+    if (!smooth) stripOffset = strip.scrollLeft;
   }
 
   function showPhoto(index) {
@@ -903,13 +941,19 @@ function mountMobileGalleryThumbnails(gallery) {
     galleryOffset = offset;
     const next = clampIndex(Math.round(offset / gallery.clientWidth));
     if (next === current) return;
+    const animate = current >= 0;
     setCurrent(next);
-    centerThumbnail(next);
+    centerThumbnail(next, animate);
   }
 
   function syncFromStrip() {
     if (!mobileViewport.matches) return;
     const offset = strip.scrollLeft;
+    if (stripTarget !== null) {
+      stripOffset = offset;
+      if (Math.abs(offset - stripTarget) <= 0.5) stripTarget = null;
+      return;
+    }
     if (Math.abs(offset - stripOffset) < 0.5) return;
     stripOffset = offset;
     const step = thumbnailStep();
@@ -923,6 +967,14 @@ function mountMobileGalleryThumbnails(gallery) {
   // Keep the initiating strip in control of native scrolling and momentum.
   gallery.addEventListener("scroll", syncFromGallery, { passive: true });
   strip.addEventListener("scroll", syncFromStrip, { passive: true });
+  function interruptCentering() {
+    if (stripTarget === null) return;
+    stripTarget = null;
+    stripOffset = strip.scrollLeft;
+    strip.scrollTo({ left: stripOffset, behavior: "instant" });
+  }
+  strip.addEventListener("pointerdown", interruptCentering, { capture: true });
+  strip.addEventListener("wheel", interruptCentering, { capture: true, passive: true });
   new ResizeObserver(syncFromGallery).observe(gallery);
 
   strip.addEventListener("click", (event) => {
@@ -1016,6 +1068,7 @@ if (projectCases.length) mountProjectGalleries(projectCases);
 
 let pageScrollWasRequested = false;
 function scrollToPageSection(section, behavior = "auto") {
+  openGalleryComment?.close();
   pageScrollWasRequested = true;
   if (section !== projectIndex) {
     section.scrollIntoView({ behavior });

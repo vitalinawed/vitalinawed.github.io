@@ -19,9 +19,9 @@
   <meta property="og:image:type" content="image/jpeg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://vitalinawed.github.io/assets/open%20graph%20image.jpg">
-  <link rel="stylesheet" href="styles.css?v=multiline-photo-comments">
+  <link rel="stylesheet" href="styles.css?v=gallery-polish">
   <script src="projects.js?v=complete-project-teams" defer></script>
-  <script src="site.js?v=project-team-availability" defer></script>
+  <script src="site.js?v=gallery-polish" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -83,7 +83,7 @@
                 <img class="about-like-default" src="assets/heart.svg?v=40" width="40" height="40" alt="">
                 <img class="about-like-selected" src="assets/heart_click.svg?v=40" width="40" height="40" alt="">
               </span>
-              <span class="about-like-count" id="about-like-count">17</span>
+              <span class="about-like-count" id="about-like-count">0</span>
             </button>
           </div>
         </div>
@@ -153,8 +153,10 @@
 
     <template id="gallery-comment-template">
       <div class="gallery-comment">
-        <p></p>
-        <img class="gallery-comment-avatar" src="assets/comment-avatar.jpg" alt="" width="32" height="32" loading="lazy">
+        <p aria-hidden="true"></p>
+        <button class="gallery-comment-toggle" type="button" aria-label="Комментарий к фотографии" aria-expanded="false">
+          <img class="gallery-comment-avatar" src="assets/comment-avatar.jpg" alt="" width="32" height="32" loading="lazy">
+        </button>
       </div>
     </template>
 
